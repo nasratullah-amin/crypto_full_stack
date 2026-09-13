@@ -1,0 +1,6 @@
+{
+  "name": "Khan Exchange",
+  "description": "trading platform featuring realtime market updates",
+  "requestFramePermissions": [],
+  "majorCapabilities": [""]
+}

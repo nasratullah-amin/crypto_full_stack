@@ -1,0 +1,212 @@
+// Prisma schema for Secure Crypto Exchange Simulator
+// Authoritative simulated cryptocurrency exchange platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  BUY
+  SELL
+}
+
+enum TransactionStatus {
+  COMPLETED
+  REJECTED
+  PENDING
+}
+
+enum TradeSide {
+  BUY
+  SELL
+}
+
+enum NotificationType {
+  DEPOSIT
+  WITHDRAWAL
+  TRADE
+  SECURITY
+  SYSTEM
+}
+
+enum LedgerReferenceType {
+  DEPOSIT
+  WITHDRAWAL
+  TRADE_BUY
+  TRADE_SELL
+  FEE
+  ADMIN_ADJUSTMENT
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String         @map("password_hash")
+  name          String
+  role          String         @default("USER") // USER, ADMIN
+  status        String         @default("ACTIVE") // ACTIVE, SUSPENDED
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  wallet        Wallet?
+  transactions  Transaction[]
+  trades        Trade[]
+  ledgerEntries LedgerEntry[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Asset {
+  id              String         @id @default(uuid())
+  symbol          String         @unique
+  name            String
+  currentPrice    String         @default("0.00") @map("current_price")
+  previousPrice   String         @default("0.00") @map("previous_price")
+  change24h       String         @default("0.00") @map("change_24h")
+  simulatedVolume String         @default("0.00") @map("simulated_volume")
+  isTradable      Boolean        @default(true) @map("is_tradable")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  balances        Balance[]
+  transactions    Transaction[]
+  baseTrades      Trade[]        @relation("BaseAssetTrades")
+  quoteTrades     Trade[]        @relation("QuoteAssetTrades")
+  priceHistories  PriceHistory[]
+
+  @@map("assets")
+}
+
+model Wallet {
+  id        String    @id @default(uuid())
+  userId    String    @unique @map("user_id")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balances  Balance[]
+
+  @@map("wallets")
+}
+
+model Balance {
+  id            String        @id @default(uuid())
+  walletId      String        @map("wallet_id")
+  assetId       String        @map("asset_id")
+  available     String        @default("0.00000000")
+  locked        String        @default("0.00000000")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  wallet        Wallet        @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  asset         Asset         @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  ledgerEntries LedgerEntry[]
+
+  @@unique([walletId, assetId])
+  @@map("balances")
+}
+
+model Transaction {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  assetId     String    @map("asset_id")
+  type        String    @map("type") // DEPOSIT, WITHDRAWAL, BUY, SELL
+  status      String    @default("COMPLETED") @map("status") // COMPLETED, REJECTED, PENDING
+  amount      String
+  fee         String    @default("0.00000000")
+  referenceId String?   @map("reference_id")
+  notes       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset       Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@index([userId, type])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+model Trade {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  baseAssetId  String   @map("base_asset_id")
+  quoteAssetId String   @map("quote_asset_id")
+  side         String   @map("side") // BUY, SELL
+  quantity     String
+  price        String
+  totalValue   String   @map("total_value")
+  fee          String   @default("0.00000000")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  baseAsset    Asset    @relation("BaseAssetTrades", fields: [baseAssetId], references: [id], onDelete: Restrict)
+  quoteAsset   Asset    @relation("QuoteAssetTrades", fields: [quoteAssetId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@map("trades")
+}
+
+model LedgerEntry {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  balanceId     String   @map("balance_id")
+  assetSymbol   String   @map("asset_symbol")
+  amountChange  String   @map("amount_change")
+  balanceAfter  String   @map("balance_after")
+  referenceType String   @map("reference_type") // DEPOSIT, WITHDRAWAL, TRADE_BUY, TRADE_SELL, FEE, ADMIN_ADJUSTMENT
+  referenceId   String   @map("reference_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance       Balance  @relation(fields: [balanceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([referenceId])
+  @@map("ledger_entries")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  title     String
+  message   String
+  type      String   @default("SYSTEM") // DEPOSIT, WITHDRAWAL, TRADE, SECURITY, SYSTEM
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model PriceHistory {
+  id        String   @id @default(uuid())
+  assetId   String   @map("asset_id")
+  price     String
+  timestamp DateTime @default(now())
+
+  asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId, timestamp])
+  @@map("price_history")
+}
