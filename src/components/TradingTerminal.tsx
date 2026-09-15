@@ -82,6 +82,9 @@ export function TradingTerminal() {
   const [closingPosition, setClosingPosition] = useState<PositionRecord | null>(null);
   const [closePercent, setClosePercent] = useState<number>(100);
 
+  // Mobile terminal view switcher
+  const [mobileTerminalTab, setMobileTerminalTab] = useState<'chart' | 'book' | 'order'>('chart');
+
   // Initial fetch
   useEffect(() => {
     if (user) {
@@ -183,6 +186,9 @@ export function TradingTerminal() {
   const handlePriceClick = (clickedPrice: number) => {
     setOrderType('LIMIT');
     setLimitPrice(clickedPrice.toString());
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileTerminalTab('order');
+    }
   };
 
   const handleExecute = async (e: FormEvent) => {
@@ -303,10 +309,47 @@ export function TradingTerminal() {
 
   return (
     <div className="space-y-5">
+      {/* Mobile / Tablet Section Switcher (visible on < lg) */}
+      <div className="lg:hidden flex items-center justify-between p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+        <button
+          type="button"
+          onClick={() => setMobileTerminalTab('chart')}
+          className={`flex-1 py-2 text-xs font-bold rounded-xl transition ${
+            mobileTerminalTab === 'chart'
+              ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          Chart
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTerminalTab('book')}
+          className={`flex-1 py-2 text-xs font-bold rounded-xl transition ${
+            mobileTerminalTab === 'book'
+              ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          Order Book
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTerminalTab('order')}
+          className={`flex-1 py-2 text-xs font-bold rounded-xl transition ${
+            mobileTerminalTab === 'order'
+              ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          Trade ({side})
+        </button>
+      </div>
+
       {/* Top Grid: Interactive Chart + Order Book + Pro Order Form */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Main Price Chart Area (6 cols) */}
-        <div className="lg:col-span-6 h-[500px]">
+        <div className={`lg:col-span-6 min-h-[340px] sm:min-h-[420px] lg:h-[540px] xl:h-[580px] ${mobileTerminalTab !== 'chart' ? 'hidden lg:block' : 'block'}`}>
           <PriceChart
             data={priceHistory}
             symbol={selectedSymbol}
@@ -316,7 +359,7 @@ export function TradingTerminal() {
         </div>
 
         {/* Order Book Depth & Microstructure (3 cols) */}
-        <div className="lg:col-span-3 h-[500px]">
+        <div className={`lg:col-span-3 h-[420px] sm:h-[460px] lg:h-[540px] xl:h-[580px] ${mobileTerminalTab !== 'book' ? 'hidden lg:block' : 'block'}`}>
           <OrderBook
             orderBook={orderBook}
             recentTrades={recentTrades}
@@ -325,8 +368,8 @@ export function TradingTerminal() {
         </div>
 
         {/* Order Execution Panel (3 cols) */}
-        <div className="lg:col-span-3">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 flex flex-col justify-between h-[500px] shadow-sm transition-colors overflow-y-auto">
+        <div className={`lg:col-span-3 ${mobileTerminalTab !== 'order' ? 'hidden lg:block' : 'block'}`}>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 flex flex-col justify-between min-h-[440px] lg:h-[540px] xl:h-[580px] shadow-sm transition-colors overflow-y-auto">
             <div>
               {/* Mode Switch: Spot vs Futures/Margin */}
               <div className="flex items-center justify-between p-1 bg-slate-100 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 mb-2.5">
@@ -667,9 +710,9 @@ export function TradingTerminal() {
       </div>
 
       {/* Bottom Multi-Tab Dock: Positions, Resting Orders, Trade Fills, Closed Positions, Tape */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm transition-colors">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm transition-colors">
         <div className="flex flex-wrap items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800 mb-4 gap-2">
-          <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200/80 dark:border-slate-800/80 overflow-x-auto">
+          <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200/80 dark:border-slate-800/80 overflow-x-auto no-scrollbar max-w-full">
             <button
               type="button"
               onClick={() => setActiveBottomTab('positions')}
@@ -736,7 +779,7 @@ export function TradingTerminal() {
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-mono">
+          <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-400 font-mono">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
             <span>Authoritative Engine Synced</span>
           </div>
@@ -754,39 +797,24 @@ export function TradingTerminal() {
                 No active positions. Switch to <strong>Margin/Futures</strong> mode above and open a Long or Short position!
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs min-w-[900px]">
-                  <thead>
-                    <tr className="text-slate-400 border-b border-slate-200 dark:border-slate-800/80 text-[11px]">
-                      <th className="pb-2 font-semibold">Position</th>
-                      <th className="pb-2 font-semibold">Side</th>
-                      <th className="pb-2 font-semibold">Size</th>
-                      <th className="pb-2 font-semibold">Entry Price</th>
-                      <th className="pb-2 font-semibold">Mark Price</th>
-                      <th className="pb-2 font-semibold">Liq. Price</th>
-                      <th className="pb-2 font-semibold">Margin</th>
-                      <th className="pb-2 font-semibold">Unrealized P&L</th>
-                      <th className="pb-2 font-semibold">TP / SL</th>
-                      <th className="pb-2 font-semibold text-right">Close Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 font-mono">
-                    {activePositions.map((p) => {
-                      const isProfit = parseFloat(p.unrealizedPnl || '0') >= 0;
-                      return (
-                        <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                          {/* Symbol + Leverage */}
-                          <td className="py-3 font-bold text-slate-900 dark:text-slate-100">
-                            <div className="flex items-center gap-1.5">
-                              <span>{p.symbol}/USDT</span>
-                              <span className="px-1.5 py-0.2 text-[10px] rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono font-bold">
-                                {p.leverage}x
-                              </span>
-                            </div>
-                          </td>
-
-                          {/* Side */}
-                          <td className="py-3">
+              <div>
+                {/* Mobile Position Cards */}
+                <div className="block md:hidden space-y-3">
+                  {activePositions.map((p) => {
+                    const isProfit = parseFloat(p.unrealizedPnl || '0') >= 0;
+                    return (
+                      <div
+                        key={p.id}
+                        className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                              {p.symbol}/USDT
+                            </span>
+                            <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono font-bold">
+                              {p.leverage}x
+                            </span>
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-black ${
                                 p.side === 'LONG'
@@ -796,87 +824,195 @@ export function TradingTerminal() {
                             >
                               {p.side}
                             </span>
-                          </td>
+                          </div>
+                          <div className={`font-mono font-bold text-xs ${isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                            {isProfit ? '+' : ''}${p.unrealizedPnl} ({isProfit ? '+' : ''}{p.unrealizedPnlPercent}%)
+                          </div>
+                        </div>
 
-                          {/* Size */}
-                          <td className="py-3 text-slate-800 dark:text-slate-200 font-semibold">
-                            {p.quantity} {p.symbol}
-                          </td>
+                        <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+                          <div className="p-2 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800/60">
+                            <span className="text-[10px] text-slate-400 block font-sans">Size / Margin</span>
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">{p.quantity} {p.symbol}</span>
+                            <span className="text-slate-400 block text-[11px]">${p.margin} margin</span>
+                          </div>
+                          <div className="p-2 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800/60">
+                            <span className="text-[10px] text-slate-400 block font-sans">Entry / Mark Price</span>
+                            <span className="text-slate-600 dark:text-slate-300">${p.entryPrice}</span>
+                            <span className="font-bold text-slate-900 dark:text-slate-100 block text-[11px]">${p.currentPrice || currentPriceStr}</span>
+                          </div>
+                        </div>
 
-                          {/* Entry Price */}
-                          <td className="py-3 text-slate-600 dark:text-slate-400">${p.entryPrice}</td>
+                        <div className="flex items-center justify-between text-xs font-mono pt-1">
+                          <div className="text-[11px]">
+                            <span className="text-slate-400 mr-1">TP/SL:</span>
+                            <span className="text-slate-600 dark:text-slate-300">
+                              {p.tpPrice ? `$${p.tpPrice}` : '—'} / {p.slPrice ? `$${p.slPrice}` : '—'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingPosition(p);
+                                setEditTpPrice(p.tpPrice || '');
+                                setEditSlPrice(p.slPrice || '');
+                              }}
+                              className="ml-2 inline-flex p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 align-middle"
+                              title="Edit TP/SL"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setClosingPosition(p);
+                                setClosePercent(100);
+                              }}
+                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                            >
+                              Partial
+                            </button>
+                            <button
+                              type="button"
+                              disabled={closingPositionId === p.id}
+                              onClick={() => handleDirectClose(p.id)}
+                              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500 text-white shadow-xs disabled:opacity-50"
+                            >
+                              {closingPositionId === p.id ? '...' : 'Close'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
 
-                          {/* Mark Price (Live updating) */}
-                          <td className="py-3 font-bold text-slate-900 dark:text-slate-100">
-                            ${p.currentPrice || currentPriceStr}
-                          </td>
-
-                          {/* Liquidation Price */}
-                          <td className="py-3 font-bold text-amber-500">
-                            {p.liquidationPrice ? `$${p.liquidationPrice}` : '—'}
-                          </td>
-
-                          {/* Margin */}
-                          <td className="py-3 text-slate-600 dark:text-slate-400">${p.margin}</td>
-
-                          {/* Live Unrealized P&L */}
-                          <td className="py-3">
-                            <div className={`font-bold ${isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                              <span>{isProfit ? '+' : ''}${p.unrealizedPnl}</span>
-                              <span className="ml-1 text-[10px]">({isProfit ? '+' : ''}{p.unrealizedPnlPercent}%)</span>
-                            </div>
-                          </td>
-
-                          {/* TP / SL Levels with Edit Button */}
-                          <td className="py-3">
-                            <div className="flex items-center gap-1.5 text-[11px]">
-                              <div className="text-slate-500 dark:text-slate-400">
-                                <div>TP: {p.tpPrice ? `$${p.tpPrice}` : '—'}</div>
-                                <div>SL: {p.slPrice ? `$${p.slPrice}` : '—'}</div>
+                {/* Desktop Position Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[900px]">
+                    <thead>
+                      <tr className="text-slate-400 border-b border-slate-200 dark:border-slate-800/80 text-[11px]">
+                        <th className="pb-2 font-semibold">Position</th>
+                        <th className="pb-2 font-semibold">Side</th>
+                        <th className="pb-2 font-semibold">Size</th>
+                        <th className="pb-2 font-semibold">Entry Price</th>
+                        <th className="pb-2 font-semibold">Mark Price</th>
+                        <th className="pb-2 font-semibold">Liq. Price</th>
+                        <th className="pb-2 font-semibold">Margin</th>
+                        <th className="pb-2 font-semibold">Unrealized P&L</th>
+                        <th className="pb-2 font-semibold">TP / SL</th>
+                        <th className="pb-2 font-semibold text-right">Close Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 font-mono">
+                      {activePositions.map((p) => {
+                        const isProfit = parseFloat(p.unrealizedPnl || '0') >= 0;
+                        return (
+                          <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
+                            {/* Symbol + Leverage */}
+                            <td className="py-3 font-bold text-slate-900 dark:text-slate-100">
+                              <div className="flex items-center gap-1.5">
+                                <span>{p.symbol}/USDT</span>
+                                <span className="px-1.5 py-0.2 text-[10px] rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono font-bold">
+                                  {p.leverage}x
+                                </span>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingPosition(p);
-                                  setEditTpPrice(p.tpPrice || '');
-                                  setEditSlPrice(p.slPrice || '');
-                                }}
-                                className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition"
-                                title="Edit Take Profit / Stop Loss"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
+                            </td>
 
-                          {/* Close Actions */}
-                          <td className="py-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setClosingPosition(p);
-                                  setClosePercent(100);
-                                }}
-                                className="px-2 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition"
+                            {/* Side */}
+                            <td className="py-3">
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                                  p.side === 'LONG'
+                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                }`}
                               >
-                                Partial
-                              </button>
-                              <button
-                                type="button"
-                                disabled={closingPositionId === p.id}
-                                onClick={() => handleDirectClose(p.id)}
-                                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition disabled:opacity-50"
-                              >
-                                {closingPositionId === p.id ? 'Closing...' : 'Market Close'}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                                {p.side}
+                              </span>
+                            </td>
+
+                            {/* Size */}
+                            <td className="py-3 text-slate-800 dark:text-slate-200 font-semibold">
+                              {p.quantity} {p.symbol}
+                            </td>
+
+                            {/* Entry Price */}
+                            <td className="py-3 text-slate-600 dark:text-slate-400">${p.entryPrice}</td>
+
+                            {/* Mark Price (Live updating) */}
+                            <td className="py-3 font-bold text-slate-900 dark:text-slate-100">
+                              ${p.currentPrice || currentPriceStr}
+                            </td>
+
+                            {/* Liquidation Price */}
+                            <td className="py-3 font-bold text-amber-500">
+                              {p.liquidationPrice ? `$${p.liquidationPrice}` : '—'}
+                            </td>
+
+                            {/* Margin */}
+                            <td className="py-3 text-slate-600 dark:text-slate-400">${p.margin}</td>
+
+                            {/* Live Unrealized P&L */}
+                            <td className="py-3">
+                              <div className={`font-bold ${isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                                <span>{isProfit ? '+' : ''}${p.unrealizedPnl}</span>
+                                <span className="ml-1 text-[10px]">({isProfit ? '+' : ''}{p.unrealizedPnlPercent}%)</span>
+                              </div>
+                            </td>
+
+                            {/* TP / SL Levels with Edit Button */}
+                            <td className="py-3">
+                              <div className="flex items-center gap-1.5 text-[11px]">
+                                <div className="text-slate-500 dark:text-slate-400">
+                                  <div>TP: {p.tpPrice ? `$${p.tpPrice}` : '—'}</div>
+                                  <div>SL: {p.slPrice ? `$${p.slPrice}` : '—'}</div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingPosition(p);
+                                    setEditTpPrice(p.tpPrice || '');
+                                    setEditSlPrice(p.slPrice || '');
+                                  }}
+                                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition"
+                                  title="Edit Take Profit / Stop Loss"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+
+                            {/* Close Actions */}
+                            <td className="py-3 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setClosingPosition(p);
+                                    setClosePercent(100);
+                                  }}
+                                  className="px-2 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition"
+                                >
+                                  Partial
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={closingPositionId === p.id}
+                                  onClick={() => handleDirectClose(p.id)}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition disabled:opacity-50"
+                                >
+                                  {closingPositionId === p.id ? 'Closing...' : 'Market Close'}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -894,31 +1030,19 @@ export function TradingTerminal() {
                 No active resting orders in the market depth ladder.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs min-w-[700px]">
-                  <thead>
-                    <tr className="text-slate-400 border-b border-slate-200 dark:border-slate-800/80">
-                      <th className="pb-2 font-semibold">Time</th>
-                      <th className="pb-2 font-semibold">Pair</th>
-                      <th className="pb-2 font-semibold">Type</th>
-                      <th className="pb-2 font-semibold">Side</th>
-                      <th className="pb-2 font-semibold">Limit Price</th>
-                      <th className="pb-2 font-semibold">Quantity</th>
-                      <th className="pb-2 font-semibold">Filled / Remaining</th>
-                      <th className="pb-2 font-semibold text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 font-mono">
-                    {openOrders.map((o) => (
-                      <tr key={o.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                        <td className="py-2.5 text-slate-500 dark:text-slate-400 text-[11px]">
-                          {new Date(o.createdAt).toLocaleTimeString()}
-                        </td>
-                        <td className="py-2.5 font-bold text-slate-900 dark:text-slate-200">
-                          {o.baseAsset?.symbol || selectedSymbol}/USDT
-                        </td>
-                        <td className="py-2.5 text-slate-600 dark:text-slate-400">{o.orderType}</td>
-                        <td className="py-2.5">
+              <div>
+                {/* Mobile Open Order Cards */}
+                <div className="block md:hidden space-y-2.5">
+                  {openOrders.map((o) => (
+                    <div
+                      key={o.id}
+                      className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-xs text-slate-900 dark:text-slate-100">
+                            {o.baseAsset?.symbol || selectedSymbol}/USDT
+                          </span>
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                               o.side === 'BUY'
@@ -928,27 +1052,87 @@ export function TradingTerminal() {
                           >
                             {o.side}
                           </span>
-                        </td>
-                        <td className="py-2.5 text-slate-800 dark:text-slate-200 font-semibold">${o.limitPrice}</td>
-                        <td className="py-2.5 text-slate-700 dark:text-slate-300">{o.quantity}</td>
-                        <td className="py-2.5 text-slate-500 dark:text-slate-400 text-[11px]">
-                          {o.filledQuantity} / {o.remainingQuantity}
-                        </td>
-                        <td className="py-2.5 text-right">
-                          <button
-                            type="button"
-                            disabled={cancellingOrderId === o.id}
-                            onClick={() => handleCancelOrder(o.id)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition cursor-pointer flex items-center gap-1 ml-auto disabled:opacity-50"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            {cancellingOrderId === o.id ? 'Cancelling...' : 'Cancel'}
-                          </button>
-                        </td>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            {new Date(o.createdAt).toLocaleTimeString()}
+                          </span>
+                        </div>
+                        <div className="text-xs font-mono text-slate-600 dark:text-slate-300">
+                          Price: <strong className="text-slate-900 dark:text-slate-100">${o.limitPrice}</strong> | Qty: {o.quantity}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-400">
+                          Filled: {o.filledQuantity} / {o.remainingQuantity}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={cancellingOrderId === o.id}
+                        onClick={() => handleCancelOrder(o.id)}
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        {cancellingOrderId === o.id ? '...' : 'Cancel'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Open Orders Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[700px]">
+                    <thead>
+                      <tr className="text-slate-400 border-b border-slate-200 dark:border-slate-800/80">
+                        <th className="pb-2 font-semibold">Time</th>
+                        <th className="pb-2 font-semibold">Pair</th>
+                        <th className="pb-2 font-semibold">Type</th>
+                        <th className="pb-2 font-semibold">Side</th>
+                        <th className="pb-2 font-semibold">Limit Price</th>
+                        <th className="pb-2 font-semibold">Quantity</th>
+                        <th className="pb-2 font-semibold">Filled / Remaining</th>
+                        <th className="pb-2 font-semibold text-right">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 font-mono">
+                      {openOrders.map((o) => (
+                        <tr key={o.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
+                          <td className="py-2.5 text-slate-500 dark:text-slate-400 text-[11px]">
+                            {new Date(o.createdAt).toLocaleTimeString()}
+                          </td>
+                          <td className="py-2.5 font-bold text-slate-900 dark:text-slate-200">
+                            {o.baseAsset?.symbol || selectedSymbol}/USDT
+                          </td>
+                          <td className="py-2.5 text-slate-600 dark:text-slate-400">{o.orderType}</td>
+                          <td className="py-2.5">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                o.side === 'BUY'
+                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
+                              {o.side}
+                            </span>
+                          </td>
+                          <td className="py-2.5 text-slate-800 dark:text-slate-200 font-semibold">${o.limitPrice}</td>
+                          <td className="py-2.5 text-slate-700 dark:text-slate-300">{o.quantity}</td>
+                          <td className="py-2.5 text-slate-500 dark:text-slate-400 text-[11px]">
+                            {o.filledQuantity} / {o.remainingQuantity}
+                          </td>
+                          <td className="py-2.5 text-right">
+                            <button
+                              type="button"
+                              disabled={cancellingOrderId === o.id}
+                              onClick={() => handleCancelOrder(o.id)}
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition cursor-pointer flex items-center gap-1 ml-auto disabled:opacity-50"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              {cancellingOrderId === o.id ? 'Cancelling...' : 'Cancel'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -966,29 +1150,19 @@ export function TradingTerminal() {
                 No executed trades recorded yet.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs min-w-[700px]">
-                  <thead>
-                    <tr className="text-slate-400 border-b border-slate-200 dark:border-slate-800/80">
-                      <th className="pb-2 font-semibold">Time</th>
-                      <th className="pb-2 font-semibold">Pair</th>
-                      <th className="pb-2 font-semibold">Side</th>
-                      <th className="pb-2 font-semibold">Quantity</th>
-                      <th className="pb-2 font-semibold">Price</th>
-                      <th className="pb-2 font-semibold">Total Value</th>
-                      <th className="pb-2 font-semibold">Fee (USDT)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 font-mono">
-                    {trades.map((t) => (
-                      <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                        <td className="py-2.5 text-slate-500 dark:text-slate-400 text-[11px]">
-                          {new Date(t.createdAt).toLocaleTimeString()}
-                        </td>
-                        <td className="py-2.5 font-bold text-slate-900 dark:text-slate-200">
-                          {t.baseAsset?.symbol || selectedSymbol}/USDT
-                        </td>
-                        <td className="py-2.5">
+              <div>
+                {/* Mobile Trade Cards */}
+                <div className="block md:hidden space-y-2.5">
+                  {trades.map((t) => (
+                    <div
+                      key={t.id}
+                      className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-xs text-slate-900 dark:text-slate-100">
+                            {t.baseAsset?.symbol || selectedSymbol}/USDT
+                          </span>
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                               t.side === 'BUY'
@@ -998,15 +1172,69 @@ export function TradingTerminal() {
                           >
                             {t.side}
                           </span>
-                        </td>
-                        <td className="py-2.5 text-slate-700 dark:text-slate-200">{t.quantity}</td>
-                        <td className="py-2.5 text-slate-800 dark:text-slate-300">${t.price}</td>
-                        <td className="py-2.5 text-slate-900 dark:text-slate-100 font-semibold">${t.totalValue}</td>
-                        <td className="py-2.5 text-slate-500 dark:text-slate-400">${t.fee}</td>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            {new Date(t.createdAt).toLocaleTimeString()}
+                          </span>
+                        </div>
+                        <div className="text-xs font-mono text-slate-700 dark:text-slate-300">
+                          {t.quantity} @ ${t.price}
+                        </div>
+                      </div>
+                      <div className="text-right font-mono">
+                        <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                          ${t.totalValue}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          Fee: ${t.fee}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Trade Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[700px]">
+                    <thead>
+                      <tr className="text-slate-400 border-b border-slate-200 dark:border-slate-800/80">
+                        <th className="pb-2 font-semibold">Time</th>
+                        <th className="pb-2 font-semibold">Pair</th>
+                        <th className="pb-2 font-semibold">Side</th>
+                        <th className="pb-2 font-semibold">Quantity</th>
+                        <th className="pb-2 font-semibold">Price</th>
+                        <th className="pb-2 font-semibold">Total Value</th>
+                        <th className="pb-2 font-semibold">Fee (USDT)</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 font-mono">
+                      {trades.map((t) => (
+                        <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
+                          <td className="py-2.5 text-slate-500 dark:text-slate-400 text-[11px]">
+                            {new Date(t.createdAt).toLocaleTimeString()}
+                          </td>
+                          <td className="py-2.5 font-bold text-slate-900 dark:text-slate-200">
+                            {t.baseAsset?.symbol || selectedSymbol}/USDT
+                          </td>
+                          <td className="py-2.5">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                t.side === 'BUY'
+                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
+                              {t.side}
+                            </span>
+                          </td>
+                          <td className="py-2.5 text-slate-700 dark:text-slate-200">{t.quantity}</td>
+                          <td className="py-2.5 text-slate-800 dark:text-slate-300">${t.price}</td>
+                          <td className="py-2.5 text-slate-900 dark:text-slate-100 font-semibold">${t.totalValue}</td>
+                          <td className="py-2.5 text-slate-500 dark:text-slate-400">${t.fee}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -1024,31 +1252,25 @@ export function TradingTerminal() {
                 No closed positions yet. Positions closed by Take Profit, Stop Loss, or Manual Close will appear here.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs min-w-[800px]">
-                  <thead>
-                    <tr className="text-slate-400 border-b border-slate-200 dark:border-slate-800/80">
-                      <th className="pb-2 font-semibold">Closed Time</th>
-                      <th className="pb-2 font-semibold">Pair</th>
-                      <th className="pb-2 font-semibold">Side</th>
-                      <th className="pb-2 font-semibold">Leverage</th>
-                      <th className="pb-2 font-semibold">Quantity</th>
-                      <th className="pb-2 font-semibold">Entry Price</th>
-                      <th className="pb-2 font-semibold">Exit Price</th>
-                      <th className="pb-2 font-semibold">Realized P&L</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 font-mono">
-                    {closedPositions.map((cp) => {
-                      const pnlNum = parseFloat(cp.realizedPnl || '0');
-                      const isProfit = pnlNum >= 0;
-                      return (
-                        <tr key={cp.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                          <td className="py-2.5 text-slate-500 dark:text-slate-400 text-[11px]">
-                            {cp.closedAt ? new Date(cp.closedAt).toLocaleTimeString() : '—'}
-                          </td>
-                          <td className="py-2.5 font-bold text-slate-900 dark:text-slate-200">{cp.symbol}/USDT</td>
-                          <td className="py-2.5">
+              <div>
+                {/* Mobile Closed Position Cards */}
+                <div className="block md:hidden space-y-2.5">
+                  {closedPositions.map((cp) => {
+                    const pnlNum = parseFloat(cp.realizedPnl || '0');
+                    const isProfit = pnlNum >= 0;
+                    return (
+                      <div
+                        key={cp.id}
+                        className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-xs text-slate-900 dark:text-slate-100">
+                              {cp.symbol}/USDT
+                            </span>
+                            <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono font-bold">
+                              {cp.leverage}x
+                            </span>
                             <span
                               className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                                 cp.side === 'LONG'
@@ -1058,23 +1280,79 @@ export function TradingTerminal() {
                             >
                               {cp.side}
                             </span>
-                          </td>
-                          <td className="py-2.5 text-slate-600 dark:text-slate-400">{cp.leverage}x</td>
-                          <td className="py-2.5 text-slate-700 dark:text-slate-300">{cp.quantity}</td>
-                          <td className="py-2.5 text-slate-600 dark:text-slate-400">${cp.entryPrice}</td>
-                          <td className="py-2.5 font-semibold text-slate-800 dark:text-slate-200">
-                            ${cp.closePrice || '—'}
-                          </td>
-                          <td className="py-2.5">
-                            <span className={`font-bold ${isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                              {isProfit ? '+' : ''}${cp.realizedPnl}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          </div>
+                          <div className={`font-mono font-bold text-xs ${isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                            {isProfit ? '+' : ''}${cp.realizedPnl}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          <span>Qty: {cp.quantity}</span>
+                          <span>Entry: ${cp.entryPrice} → Exit: ${cp.closePrice || '—'}</span>
+                        </div>
+                        {cp.closedAt && (
+                          <div className="text-[10px] font-mono text-slate-400">
+                            Closed: {new Date(cp.closedAt).toLocaleTimeString()}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Closed Positions Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[800px]">
+                    <thead>
+                      <tr className="text-slate-400 border-b border-slate-200 dark:border-slate-800/80">
+                        <th className="pb-2 font-semibold">Closed Time</th>
+                        <th className="pb-2 font-semibold">Pair</th>
+                        <th className="pb-2 font-semibold">Side</th>
+                        <th className="pb-2 font-semibold">Leverage</th>
+                        <th className="pb-2 font-semibold">Quantity</th>
+                        <th className="pb-2 font-semibold">Entry Price</th>
+                        <th className="pb-2 font-semibold">Exit Price</th>
+                        <th className="pb-2 font-semibold">Realized P&L</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/40 font-mono">
+                      {closedPositions.map((cp) => {
+                        const pnlNum = parseFloat(cp.realizedPnl || '0');
+                        const isProfit = pnlNum >= 0;
+                        return (
+                          <tr key={cp.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
+                            <td className="py-2.5 text-slate-500 dark:text-slate-400 text-[11px]">
+                              {cp.closedAt ? new Date(cp.closedAt).toLocaleTimeString() : '—'}
+                            </td>
+                            <td className="py-2.5 font-bold text-slate-900 dark:text-slate-200">{cp.symbol}/USDT</td>
+                            <td className="py-2.5">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                  cp.side === 'LONG'
+                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                }`}
+                              >
+                                {cp.side}
+                              </span>
+                            </td>
+                            <td className="py-2.5 text-slate-600 dark:text-slate-400">{cp.leverage}x</td>
+                            <td className="py-2.5 text-slate-700 dark:text-slate-300">{cp.quantity}</td>
+                            <td className="py-2.5 text-slate-600 dark:text-slate-400">${cp.entryPrice}</td>
+                            <td className="py-2.5 font-semibold text-slate-800 dark:text-slate-200">
+                              ${cp.closePrice || '—'}
+                            </td>
+                            <td className="py-2.5">
+                              <span className={`font-bold ${isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                                {isProfit ? '+' : ''}${cp.realizedPnl}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -1095,7 +1373,7 @@ export function TradingTerminal() {
       {/* Edit TP / SL Dialog Modal */}
       {editingPosition && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 max-w-sm w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-emerald-500" />
@@ -1169,7 +1447,7 @@ export function TradingTerminal() {
       {/* Partial Close Dialog Modal */}
       {closingPosition && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 max-w-sm w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-emerald-500" />

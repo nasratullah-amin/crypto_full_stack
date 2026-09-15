@@ -273,7 +273,7 @@ export function PortfolioPage() {
 
       {/* Active Leveraged / Margin Positions Section */}
       {activeMarginPositions.length > 0 && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm overflow-hidden">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-emerald-500" />
@@ -286,8 +286,91 @@ export function PortfolioPage() {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[850px]">
+          {/* Mobile Margin Cards (block md:hidden) */}
+          <div className="block md:hidden space-y-3">
+            {activeMarginPositions.map((pos) => {
+              const isProfit = parseFloat(pos.unrealizedPnl || '0') >= 0;
+              return (
+                <div
+                  key={pos.id}
+                  className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                        {pos.symbol}/USDT
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-mono font-bold">
+                        {pos.leverage}x
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                          pos.side === 'LONG'
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                            : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {pos.side}
+                      </span>
+                    </div>
+
+                    <div className="text-right font-mono font-bold text-xs">
+                      <span className={isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                        {isProfit ? `+$${pos.unrealizedPnl}` : `-$${Math.abs(parseFloat(pos.unrealizedPnl)).toFixed(2)}`}
+                        <span className="ml-1 text-[10px]">({isProfit ? '+' : ''}{pos.unrealizedPnlPercent}%)</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs font-mono pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-sans">Size / Margin</span>
+                      <span className="text-slate-800 dark:text-slate-200 font-medium">
+                        {pos.quantity} {pos.symbol} (${pos.margin})
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-slate-400 block font-sans">Entry / Mark</span>
+                      <span className="text-slate-800 dark:text-slate-200">
+                        ${pos.entryPrice} → ${pos.currentPrice}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>
+                      Liq: <span className="font-mono text-amber-500 font-bold">{pos.liquidationPrice ? `$${pos.liquidationPrice}` : '—'}</span>
+                    </span>
+                    {(pos.tpPrice || pos.slPrice) && (
+                      <span className="font-mono text-[10px]">
+                        {pos.tpPrice ? `TP: $${pos.tpPrice}` : ''} {pos.slPrice ? `SL: $${pos.slPrice}` : ''}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
+                    <Link
+                      to={`/trade/${pos.symbol}`}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+                    >
+                      Trade
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => closePosition(pos.id)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition cursor-pointer"
+                    >
+                      Close Position
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table (hidden md:block) */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                   <th className="pb-3 pl-2">Contract</th>
@@ -380,7 +463,7 @@ export function PortfolioPage() {
       )}
 
       {/* Holdings & Positions Table (Requirement 16) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm overflow-hidden">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-emerald-500" />
@@ -391,103 +474,188 @@ export function PortfolioPage() {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[800px]">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                <th className="pb-3 pl-2">Asset</th>
-                <th className="pb-3 text-right">Quantity</th>
-                <th className="pb-3 text-right">Available</th>
-                <th className="pb-3 text-right">Locked</th>
-                <th className="pb-3 text-right">Avg Entry</th>
-                <th className="pb-3 text-right">Current Price</th>
-                <th className="pb-3 text-right">Market Value</th>
-                <th className="pb-3 text-right">Unrealized P&L</th>
-                <th className="pb-3 text-right">Realized P&L</th>
-                <th className="pb-3 text-right">P&L %</th>
-                <th className="pb-3 pr-2 text-right">Trade</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono text-xs">
-              {livePositions.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="py-8 text-center text-xs text-slate-400 dark:text-slate-500">
-                    No open crypto positions found. Start trading on the exchange to build your portfolio!
-                  </td>
-                </tr>
-              ) : (
-                livePositions.map((pos) => {
-                  const isPosUnrealizedProfit = pos.unrealizedPL >= 0;
-                  const isPosRealizedProfit = pos.realizedPL >= 0;
+        {livePositions.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-400 dark:text-slate-500">
+            No open crypto positions found. Start trading on the exchange to build your portfolio!
+          </div>
+        ) : (
+          <>
+            {/* Mobile Holdings Cards (block md:hidden) */}
+            <div className="block md:hidden space-y-3">
+              {livePositions.map((pos) => {
+                const isPosUnrealizedProfit = pos.unrealizedPL >= 0;
+                const isPosRealizedProfit = pos.realizedPL >= 0;
 
-                  return (
-                    <tr
-                      key={pos.symbol}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="py-3.5 pl-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900 dark:text-slate-100 font-sans">{pos.symbol}</span>
-                          <span className="text-[10px] text-slate-400 font-sans hidden sm:inline">{pos.name}</span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 text-right font-medium text-slate-800 dark:text-slate-200">
-                        {pos.totalAmount.toFixed(4)}
-                      </td>
-                      <td className="py-3.5 text-right text-slate-600 dark:text-slate-400">
-                        {pos.available.toFixed(4)}
-                      </td>
-                      <td className="py-3.5 text-right text-slate-500 dark:text-slate-500">
-                        {pos.locked.toFixed(4)}
-                      </td>
-                      <td className="py-3.5 text-right text-slate-700 dark:text-slate-300">
-                        {pos.avgEntryPrice > 0 ? `$${pos.avgEntryPrice.toFixed(2)}` : '—'}
-                      </td>
-                      <td className="py-3.5 text-right font-bold text-slate-900 dark:text-slate-100">
-                        ${(typeof pos.currentPrice === 'number' ? pos.currentPrice : parseFloat(String(pos.currentPrice || '0'))).toFixed(2)}
-                      </td>
-                      <td className="py-3.5 text-right font-bold text-slate-900 dark:text-slate-100">
+                return (
+                  <div
+                    key={pos.symbol}
+                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100 font-sans">
+                          {pos.symbol}
+                        </span>
+                        <span className="text-[11px] text-slate-400 font-sans">
+                          {pos.name}
+                        </span>
+                      </div>
+                      <div className="text-right font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
                         ${(typeof pos.marketValue === 'number' ? pos.marketValue : parseFloat(String(pos.marketValue || '0'))).toFixed(2)}
-                      </td>
-                      <td
-                        className={`py-3.5 text-right font-bold ${
-                          isPosUnrealizedProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {isPosUnrealizedProfit ? `+$${pos.unrealizedPL.toFixed(2)}` : `-$${Math.abs(pos.unrealizedPL).toFixed(2)}`}
-                      </td>
-                      <td
-                        className={`py-3.5 text-right font-medium ${
-                          isPosRealizedProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {isPosRealizedProfit ? `+$${pos.realizedPL.toFixed(2)}` : `-$${Math.abs(pos.realizedPL).toFixed(2)}`}
-                      </td>
-                      <td
-                        className={`py-3.5 text-right font-bold ${
-                          pos.unrealizedPLPercent >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {pos.avgEntryPrice > 0
-                          ? `${pos.unrealizedPLPercent >= 0 ? '+' : ''}${pos.unrealizedPLPercent.toFixed(2)}%`
-                          : '0.00%'}
-                      </td>
-                      <td className="py-3.5 pr-2 text-right">
-                        <Link
-                          to={`/trade/${pos.symbol}`}
-                          className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs font-mono pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
+                      <div>
+                        <span className="text-[10px] text-slate-400 block font-sans">Holdings Amount</span>
+                        <span className="text-slate-800 dark:text-slate-200 font-medium">
+                          {pos.totalAmount.toFixed(4)} {pos.symbol}
+                        </span>
+                        <span className="text-[10px] text-slate-400 block">
+                          Avail: {pos.available.toFixed(2)} | Lock: {pos.locked.toFixed(2)}
+                        </span>
+                      </div>
+
+                      <div className="text-right">
+                        <span className="text-[10px] text-slate-400 block font-sans">Entry / Current</span>
+                        <span className="text-slate-800 dark:text-slate-200">
+                          {pos.avgEntryPrice > 0 ? `$${pos.avgEntryPrice.toFixed(2)}` : '—'} → ${(typeof pos.currentPrice === 'number' ? pos.currentPrice : parseFloat(String(pos.currentPrice || '0'))).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs font-mono pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
+                      <div>
+                        <span className="text-[10px] text-slate-400 block font-sans">Unrealized P&L</span>
+                        <span
+                          className={`font-bold ${
+                            isPosUnrealizedProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                          }`}
                         >
-                          <span>Trade</span>
-                          <ArrowRightLeft className="w-3 h-3" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                          {isPosUnrealizedProfit ? `+$${pos.unrealizedPL.toFixed(2)}` : `-$${Math.abs(pos.unrealizedPL).toFixed(2)}`}
+                          <span className="ml-1 text-[10px]">
+                            ({pos.avgEntryPrice > 0 ? `${pos.unrealizedPLPercent >= 0 ? '+' : ''}${pos.unrealizedPLPercent.toFixed(2)}%` : '0.00%'})
+                          </span>
+                        </span>
+                      </div>
+
+                      <div className="text-right">
+                        <span className="text-[10px] text-slate-400 block font-sans">Realized P&L</span>
+                        <span
+                          className={`font-medium ${
+                            isPosRealizedProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {isPosRealizedProfit ? `+$${pos.realizedPL.toFixed(2)}` : `-$${Math.abs(pos.realizedPL).toFixed(2)}`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2">
+                      <Link
+                        to={`/trade/${pos.symbol}`}
+                        className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 transition"
+                      >
+                        Trade {pos.symbol}/USDT <ArrowRightLeft className="w-3 h-3" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table (hidden md:block) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                    <th className="pb-3 pl-2">Asset</th>
+                    <th className="pb-3 text-right">Quantity</th>
+                    <th className="pb-3 text-right">Available</th>
+                    <th className="pb-3 text-right">Locked</th>
+                    <th className="pb-3 text-right">Avg Entry</th>
+                    <th className="pb-3 text-right">Current Price</th>
+                    <th className="pb-3 text-right">Market Value</th>
+                    <th className="pb-3 text-right">Unrealized P&L</th>
+                    <th className="pb-3 text-right">Realized P&L</th>
+                    <th className="pb-3 text-right">P&L %</th>
+                    <th className="pb-3 pr-2 text-right">Trade</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono text-xs">
+                  {livePositions.map((pos) => {
+                    const isPosUnrealizedProfit = pos.unrealizedPL >= 0;
+                    const isPosRealizedProfit = pos.realizedPL >= 0;
+
+                    return (
+                      <tr
+                        key={pos.symbol}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="py-3.5 pl-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-900 dark:text-slate-100 font-sans">{pos.symbol}</span>
+                            <span className="text-[10px] text-slate-400 font-sans hidden sm:inline">{pos.name}</span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 text-right font-medium text-slate-800 dark:text-slate-200">
+                          {pos.totalAmount.toFixed(4)}
+                        </td>
+                        <td className="py-3.5 text-right text-slate-600 dark:text-slate-400">
+                          {pos.available.toFixed(4)}
+                        </td>
+                        <td className="py-3.5 text-right text-slate-500 dark:text-slate-500">
+                          {pos.locked.toFixed(4)}
+                        </td>
+                        <td className="py-3.5 text-right text-slate-700 dark:text-slate-300">
+                          {pos.avgEntryPrice > 0 ? `$${pos.avgEntryPrice.toFixed(2)}` : '—'}
+                        </td>
+                        <td className="py-3.5 text-right font-bold text-slate-900 dark:text-slate-100">
+                          ${(typeof pos.currentPrice === 'number' ? pos.currentPrice : parseFloat(String(pos.currentPrice || '0'))).toFixed(2)}
+                        </td>
+                        <td className="py-3.5 text-right font-bold text-slate-900 dark:text-slate-100">
+                          ${(typeof pos.marketValue === 'number' ? pos.marketValue : parseFloat(String(pos.marketValue || '0'))).toFixed(2)}
+                        </td>
+                        <td
+                          className={`py-3.5 text-right font-bold ${
+                            isPosUnrealizedProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {isPosUnrealizedProfit ? `+$${pos.unrealizedPL.toFixed(2)}` : `-$${Math.abs(pos.unrealizedPL).toFixed(2)}`}
+                        </td>
+                        <td
+                          className={`py-3.5 text-right font-medium ${
+                            isPosRealizedProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {isPosRealizedProfit ? `+$${pos.realizedPL.toFixed(2)}` : `-$${Math.abs(pos.realizedPL).toFixed(2)}`}
+                        </td>
+                        <td
+                          className={`py-3.5 text-right font-bold ${
+                            pos.unrealizedPLPercent >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {pos.avgEntryPrice > 0
+                            ? `${pos.unrealizedPLPercent >= 0 ? '+' : ''}${pos.unrealizedPLPercent.toFixed(2)}%`
+                            : '0.00%'}
+                        </td>
+                        <td className="py-3.5 pr-2 text-right">
+                          <Link
+                            to={`/trade/${pos.symbol}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                          >
+                            <span>Trade</span>
+                            <ArrowRightLeft className="w-3 h-3" />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Allocation Breakdown: Chart & Grid */}

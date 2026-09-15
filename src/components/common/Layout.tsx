@@ -150,7 +150,7 @@ export function Layout() {
                   </button>
 
                   {notifOpen && (
-                    <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95">
+                    <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-80 max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95">
                       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-2">
                         <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                           <Bell className="w-3.5 h-3.5 text-emerald-500" /> Notifications ({unreadCount})
@@ -201,7 +201,7 @@ export function Layout() {
                 <div className="relative">
                   <button
                     onClick={() => setUserDropdown(!userDropdown)}
-                    className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700/60 transition text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer"
+                    className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700/60 transition text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer min-h-[40px]"
                   >
                     <div className="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-[11px]">
                       {user.name.charAt(0).toUpperCase()}
@@ -215,7 +215,7 @@ export function Layout() {
                   </button>
 
                   {userDropdown && (
-                    <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95">
+                    <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-60 max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95">
                       <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
                         <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{user.name}</p>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">{user.email}</p>
@@ -343,12 +343,12 @@ export function Layout() {
       <MarketTickerBar />
 
       {/* Main Page Outlet */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 pb-24 lg:pb-8">
         <Outlet />
       </main>
 
       {/* Clean Global Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-slate-950/95 py-6 text-xs text-slate-500 dark:text-slate-400 mt-auto transition-colors">
+      <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-slate-950/95 py-6 pb-24 lg:pb-6 text-xs text-slate-500 dark:text-slate-400 mt-auto transition-colors">
         <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
@@ -383,6 +383,74 @@ export function Layout() {
           </div>
         </div>
       </footer>
+
+      {/* Mobile Bottom Navigation Dock (Visible on mobile & tablet < lg) */}
+      <nav
+        aria-label="Mobile bottom navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1.5 py-1.5 flex items-center justify-around shadow-2xl safe-area-bottom"
+      >
+        <Link
+          to="/dashboard"
+          className={`flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium transition min-h-[44px] ${
+            isActive('/dashboard')
+              ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <LayoutDashboard className="w-4 h-4 mb-0.5" />
+          <span>Home</span>
+        </Link>
+
+        <Link
+          to="/markets"
+          className={`flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium transition min-h-[44px] ${
+            isActive('/markets')
+              ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <Globe2 className="w-4 h-4 mb-0.5" />
+          <span>Markets</span>
+        </Link>
+
+        <Link
+          to="/trade/BTC"
+          className={`flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium transition min-h-[44px] ${
+            isActive('/trade')
+              ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-bold'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <div className="relative">
+            <BarChart3 className="w-4 h-4 mb-0.5" />
+          </div>
+          <span>Trade</span>
+        </Link>
+
+        <Link
+          to={user ? '/portfolio' : '/login'}
+          className={`flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium transition min-h-[44px] ${
+            isActive('/portfolio')
+              ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <PieChart className="w-4 h-4 mb-0.5" />
+          <span>Portfolio</span>
+        </Link>
+
+        <Link
+          to={user ? '/wallet' : '/login'}
+          className={`flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-medium transition min-h-[44px] ${
+            isActive('/wallet')
+              ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <Wallet className="w-4 h-4 mb-0.5" />
+          <span>Wallet</span>
+        </Link>
+      </nav>
 
       {/* Global Modals */}
       <AuthModal />

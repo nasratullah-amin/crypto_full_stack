@@ -67,9 +67,33 @@ export function PriceChart({
   const [chartType, setChartType] = useState<'candles' | 'line'>('candles');
   const [hoveredCandle, setHoveredCandle] = useState<CandleBar | null>(null);
 
+  // Dynamic default visible count based on screen width
+  const getResponsiveDefaultCandles = useCallback(() => {
+    if (typeof window === 'undefined') return 55;
+    const w = window.innerWidth;
+    if (w < 480) return 32;
+    if (w < 768) return 46;
+    return 60;
+  }, []);
+
   // Viewport navigation state
-  const [visibleCount, setVisibleCount] = useState<number>(55);
+  const [visibleCount, setVisibleCount] = useState<number>(getResponsiveDefaultCandles);
   const [offsetFromRight, setOffsetFromRight] = useState<number>(0);
+
+  // Sync visibleCount when screen size changes drastically if user hasn't zoomed
+  useEffect(() => {
+    const handleResize = () => {
+      const target = getResponsiveDefaultCandles();
+      setVisibleCount((prev) => {
+        // If within standard bounds, keep close to target
+        if (prev < 20) return 20;
+        if (prev > 140) return 140;
+        return prev;
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [getResponsiveDefaultCandles]);
 
   const activeTimeframe = (propTimeframe || selectedTimeframe || '15m').toLowerCase();
 
@@ -389,7 +413,7 @@ export function PriceChart({
       )}
 
       {/* Chart Canvas Area with Drag Panning & Floating Actions */}
-      <div className="flex-1 w-full min-h-[280px] relative overflow-hidden">
+      <div className="flex-1 w-full min-h-[260px] sm:min-h-[340px] md:min-h-[400px] lg:min-h-[460px] h-[280px] sm:h-[360px] md:h-[420px] lg:h-[480px] relative overflow-hidden">
         {/* Loading overlay for initial or timeframe fetch */}
         {chartLoading && (
           <div className="absolute inset-0 bg-white/70 dark:bg-slate-900/70 backdrop-blur-[1px] z-20 flex items-center justify-center">
@@ -416,10 +440,10 @@ export function PriceChart({
             id="go-to-live-btn"
             type="button"
             onClick={handleResetView}
-            className="absolute bottom-4 right-20 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold font-mono shadow-lg transition-all transform hover:scale-105 cursor-pointer border border-emerald-300/40"
+            className="absolute bottom-4 right-16 sm:right-20 z-10 flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] sm:text-xs font-bold font-mono shadow-lg transition-all transform hover:scale-105 cursor-pointer border border-emerald-300/40"
           >
             <Radio className="w-3.5 h-3.5 animate-pulse text-slate-950" />
-            <span>GO TO LIVE ({offsetFromRight} bars ago)</span>
+            <span>LIVE ({offsetFromRight})</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         )}
@@ -506,9 +530,9 @@ function ExchangeChartCanvas({
 
   const { width, height } = dimensions;
 
-  // Chart Layout Margins
-  const rightAxisWidth = 80;
-  const bottomAxisHeight = 24;
+  // Responsive Chart Layout Margins
+  const rightAxisWidth = width < 480 ? 62 : width < 768 ? 72 : 80;
+  const bottomAxisHeight = width < 480 ? 20 : 24;
   const plotWidth = Math.max(50, width - rightAxisWidth);
   const plotHeight = Math.max(50, height - bottomAxisHeight);
 
@@ -637,23 +661,51 @@ function ExchangeChartCanvas({
     onHoverCandle(null);
   };
 
-  // Touch handlers for mobile pan
+  // Touch handlers for mobile pan & crosshair exploration
   const touchStartRef = useRef<number>(0);
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length === 1) {
-      touchStartRef.current = e.touches[0].clientX;
+      const touch = e.touches[0];
+      touchStartRef.current = touch.clientX;
+      if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        const tx = touch.clientX - rect.left;
+        const ty = touch.clientY - rect.top;
+        if (tx >= 0 && tx <= plotWidth && ty >= 0 && ty <= plotHeight) {
+          setCursorPos({ x: tx, y: ty });
+          const candleIndex = Math.max(0, Math.min(candleCount - 1, Math.floor(tx / slotWidth)));
+          onHoverCandle(candles[candleIndex]);
+        }
+      }
     }
   };
+
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length === 1) {
-      const currentX = e.touches[0].clientX;
+      const touch = e.touches[0];
+      const currentX = touch.clientX;
       const deltaX = currentX - touchStartRef.current;
       if (Math.abs(deltaX) > slotWidth) {
         const bars = Math.trunc(deltaX / slotWidth);
         onPan(bars);
         touchStartRef.current = currentX;
       }
+      if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        const tx = touch.clientX - rect.left;
+        const ty = touch.clientY - rect.top;
+        if (tx >= 0 && tx <= plotWidth && ty >= 0 && ty <= plotHeight) {
+          setCursorPos({ x: tx, y: ty });
+          const candleIndex = Math.max(0, Math.min(candleCount - 1, Math.floor(tx / slotWidth)));
+          onHoverCandle(candles[candleIndex]);
+        }
+      }
     }
+  };
+
+  const handleTouchEnd = () => {
+    setCursorPos(null);
+    onHoverCandle(null);
   };
 
   // 5 Horizontal Grid Lines & Price Labels
@@ -666,10 +718,16 @@ function ExchangeChartCanvas({
     });
   }, [yMin, yRange, scaleY]);
 
-  // Format price helper
+  // Format price helper - adaptively formatted for right axis width
   const formatPrice = (p: number | string | undefined | null) => {
     const num = typeof p === 'number' ? p : parseFloat(String(p || '0'));
     if (isNaN(num)) return '$0.00';
+    if (width < 480) {
+      if (num >= 1000) return `$${Math.round(num).toLocaleString()}`;
+      if (num >= 100) return `$${num.toFixed(1)}`;
+      if (num >= 1) return `$${num.toFixed(2)}`;
+      return `$${num.toFixed(4)}`;
+    }
     if (num >= 1000) {
       return `$${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
@@ -679,10 +737,12 @@ function ExchangeChartCanvas({
     return `$${num.toFixed(4)}`;
   };
 
-  // Format Time Ticks along X-Axis
+  // Format Time Ticks along X-Axis with dynamic density based on plotWidth
   const timeTicks = useMemo(() => {
     if (candleCount === 0) return [];
-    const desiredTickCount = Math.max(3, Math.min(7, Math.floor(plotWidth / 95)));
+    const minSpacing = width < 480 ? 70 : 95;
+    const maxTicks = width < 480 ? 3 : width < 768 ? 5 : 7;
+    const desiredTickCount = Math.max(2, Math.min(maxTicks, Math.floor(plotWidth / minSpacing)));
     const step = Math.max(1, Math.floor(candleCount / desiredTickCount));
 
     const ticks: { x: number; label: string }[] = [];
@@ -695,10 +755,12 @@ function ExchangeChartCanvas({
       if (['1m', '3m', '5m', '15m', '30m', '1h'].includes(timeframe)) {
         label = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       } else if (['2h', '4h', '6h', '12h', '1d'].includes(timeframe)) {
-        label = `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-        })}`;
+        label = width < 480
+          ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}`;
       } else {
         label = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
       }
@@ -706,7 +768,7 @@ function ExchangeChartCanvas({
       ticks.push({ x: cx, label });
     }
     return ticks;
-  }, [candles, candleCount, slotWidth, timeframe, plotWidth]);
+  }, [candles, candleCount, slotWidth, timeframe, plotWidth, width]);
 
   // SVG Polyline / Area path generator for Line Mode
   const { linePath, areaPath } = useMemo(() => {
@@ -749,8 +811,10 @@ function ExchangeChartCanvas({
       onMouseLeave={handleMouseLeave}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
     >
-      <svg width={width} height={height} className="overflow-visible block">
+      <svg width={width} height={height} className="overflow-hidden block w-full h-full">
         <defs>
           {/* Gradient for Line Mode */}
           <linearGradient id="chart-area-grad" x1="0" y1="0" x2="0" y2="1">
@@ -875,54 +939,70 @@ function ExchangeChartCanvas({
           </g>
         )}
 
-        {/* Highest and Lowest Price Indicators on Visible Window */}
-        {highIndex !== -1 && highestCandle && (
-          <g key="high-marker">
-            <line
-              x1={highIndex * slotWidth + slotWidth / 2}
-              y1={scaleY(highestCandle.high)}
-              x2={highIndex * slotWidth + slotWidth / 2 + (highIndex < candleCount / 2 ? 16 : -16)}
-              y2={scaleY(highestCandle.high) - 8}
-              stroke={isDark ? '#94a3b8' : '#64748b'}
-              strokeWidth={1}
-            />
-            <text
-              x={highIndex * slotWidth + slotWidth / 2 + (highIndex < candleCount / 2 ? 18 : -18)}
-              y={scaleY(highestCandle.high) - 8}
-              textAnchor={highIndex < candleCount / 2 ? 'start' : 'end'}
-              fontSize={9}
-              fontFamily="monospace"
-              fontWeight="bold"
-              fill={isDark ? '#cbd5e1' : '#475569'}
-            >
-              H: {fmtPriceRaw(highestCandle.high)}
-            </text>
-          </g>
-        )}
+        {/* Highest and Lowest Price Indicators on Visible Window (clamped within plot bounds) */}
+        {highIndex !== -1 && highestCandle && (() => {
+          const rawCx = highIndex * slotWidth + slotWidth / 2;
+          const isLeft = highIndex < candleCount / 2;
+          const labelX = isLeft
+            ? Math.min(plotWidth - 48, rawCx + 18)
+            : Math.max(48, rawCx - 18);
+          const endX = isLeft ? labelX - 2 : labelX + 2;
+          return (
+            <g key="high-marker">
+              <line
+                x1={rawCx}
+                y1={scaleY(highestCandle.high)}
+                x2={endX}
+                y2={Math.max(12, scaleY(highestCandle.high) - 8)}
+                stroke={isDark ? '#94a3b8' : '#64748b'}
+                strokeWidth={1}
+              />
+              <text
+                x={labelX}
+                y={Math.max(12, scaleY(highestCandle.high) - 8)}
+                textAnchor={isLeft ? 'start' : 'end'}
+                fontSize={9}
+                fontFamily="monospace"
+                fontWeight="bold"
+                fill={isDark ? '#cbd5e1' : '#475569'}
+              >
+                H: {fmtPriceRaw(highestCandle.high)}
+              </text>
+            </g>
+          );
+        })()}
 
-        {lowIndex !== -1 && lowestCandle && (
-          <g key="low-marker">
-            <line
-              x1={lowIndex * slotWidth + slotWidth / 2}
-              y1={scaleY(lowestCandle.low)}
-              x2={lowIndex * slotWidth + slotWidth / 2 + (lowIndex < candleCount / 2 ? 16 : -16)}
-              y2={scaleY(lowestCandle.low) + 10}
-              stroke={isDark ? '#94a3b8' : '#64748b'}
-              strokeWidth={1}
-            />
-            <text
-              x={lowIndex * slotWidth + slotWidth / 2 + (lowIndex < candleCount / 2 ? 18 : -18)}
-              y={scaleY(lowestCandle.low) + 14}
-              textAnchor={lowIndex < candleCount / 2 ? 'start' : 'end'}
-              fontSize={9}
-              fontFamily="monospace"
-              fontWeight="bold"
-              fill={isDark ? '#cbd5e1' : '#475569'}
-            >
-              L: {fmtPriceRaw(lowestCandle.low)}
-            </text>
-          </g>
-        )}
+        {lowIndex !== -1 && lowestCandle && (() => {
+          const rawCx = lowIndex * slotWidth + slotWidth / 2;
+          const isLeft = lowIndex < candleCount / 2;
+          const labelX = isLeft
+            ? Math.min(plotWidth - 48, rawCx + 18)
+            : Math.max(48, rawCx - 18);
+          const endX = isLeft ? labelX - 2 : labelX + 2;
+          return (
+            <g key="low-marker">
+              <line
+                x1={rawCx}
+                y1={scaleY(lowestCandle.low)}
+                x2={endX}
+                y2={Math.min(plotHeight - 6, scaleY(lowestCandle.low) + 10)}
+                stroke={isDark ? '#94a3b8' : '#64748b'}
+                strokeWidth={1}
+              />
+              <text
+                x={labelX}
+                y={Math.min(plotHeight - 6, scaleY(lowestCandle.low) + 14)}
+                textAnchor={isLeft ? 'start' : 'end'}
+                fontSize={9}
+                fontFamily="monospace"
+                fontWeight="bold"
+                fill={isDark ? '#cbd5e1' : '#475569'}
+              >
+                L: {fmtPriceRaw(lowestCandle.low)}
+              </text>
+            </g>
+          );
+        })()}
 
         {/* Live Current Price Horizontal Reference Line */}
         {livePriceY >= 0 && livePriceY <= plotHeight && (
