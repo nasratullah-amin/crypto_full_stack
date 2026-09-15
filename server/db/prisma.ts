@@ -583,6 +583,98 @@ export class MockPrismaClient {
     },
   };
 
+  position = {
+    findUnique: async ({ where }: { where: { id: string } }) => {
+      return dbStore.positions.get(where.id) || null;
+    },
+    findFirst: async (args: any = {}) => {
+      let list = Array.from(dbStore.positions.values());
+      if (args.where) {
+        if (args.where.id) list = list.filter((p) => p.id === args.where.id);
+        if (args.where.userId) list = list.filter((p) => p.userId === args.where.userId);
+        if (args.where.symbol) list = list.filter((p) => p.symbol === args.where.symbol);
+        if (args.where.status) {
+          if (typeof args.where.status === 'string') {
+            list = list.filter((p) => p.status === args.where.status);
+          } else if (args.where.status.in && Array.isArray(args.where.status.in)) {
+            list = list.filter((p) => args.where.status.in.includes(p.status));
+          }
+        }
+      }
+      return list[0] || null;
+    },
+    findMany: async (args: any = {}) => {
+      let list = Array.from(dbStore.positions.values());
+      if (args.where) {
+        if (args.where.id) list = list.filter((p) => p.id === args.where.id);
+        if (args.where.userId) list = list.filter((p) => p.userId === args.where.userId);
+        if (args.where.symbol) list = list.filter((p) => p.symbol === args.where.symbol);
+        if (args.where.status) {
+          if (typeof args.where.status === 'string') {
+            list = list.filter((p) => p.status === args.where.status);
+          } else if (args.where.status.in && Array.isArray(args.where.status.in)) {
+            list = list.filter((p) => args.where.status.in.includes(p.status));
+          }
+        }
+      }
+      list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      const skip = args.skip || 0;
+      const take = args.take || list.length;
+      return list.slice(skip, skip + take);
+    },
+    create: async ({ data }: { data: any }) => {
+      const id = data.id || uuidv4();
+      const now = new Date();
+      const pos: any = {
+        id,
+        userId: data.userId,
+        symbol: data.symbol,
+        side: data.side,
+        quantity: data.quantity,
+        entryPrice: data.entryPrice,
+        currentPrice: data.currentPrice || data.entryPrice,
+        margin: data.margin,
+        leverage: data.leverage || 1,
+        liquidationPrice: data.liquidationPrice || null,
+        unrealizedPnl: data.unrealizedPnl || '0.00',
+        unrealizedPnlPercent: data.unrealizedPnlPercent || '0.00',
+        realizedPnl: data.realizedPnl || '0.00',
+        tpPrice: data.tpPrice || null,
+        slPrice: data.slPrice || null,
+        status: data.status || 'OPEN',
+        closePrice: data.closePrice || null,
+        closedAt: data.closedAt || null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      dbStore.positions.set(id, pos);
+      return pos;
+    },
+    update: async ({ where, data }: { where: { id: string }; data: any }) => {
+      const existing = dbStore.positions.get(where.id);
+      if (!existing) throw new Error(`Position not found: ${where.id}`);
+      const updated = {
+        ...existing,
+        ...data,
+        updatedAt: new Date(),
+      };
+      dbStore.positions.set(where.id, updated);
+      return updated;
+    },
+    count: async (args: any = {}) => {
+      let list = Array.from(dbStore.positions.values());
+      if (args.where?.userId) list = list.filter((p) => p.userId === args.where.userId);
+      if (args.where?.status) {
+        if (typeof args.where.status === 'string') {
+          list = list.filter((p) => p.status === args.where.status);
+        } else if (args.where.status.in && Array.isArray(args.where.status.in)) {
+          list = list.filter((p) => args.where.status.in.includes(p.status));
+        }
+      }
+      return list.length;
+    },
+  };
+
   async $transaction<T>(callback: (tx: MockPrismaClient) => Promise<T>): Promise<T> {
     // In-memory atomic execution
     return await callback(this);

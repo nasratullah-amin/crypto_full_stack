@@ -106,6 +106,7 @@ export interface PortfolioMetrics {
   netProfitLoss: string;
   tradesCount: number;
   positions?: PositionItem[];
+  leveragedPositions?: PositionRecord[];
   allocation: {
     symbol: string;
     name: string;
@@ -114,6 +115,29 @@ export interface PortfolioMetrics {
     percentage: string;
   }[];
   balances: BalanceItem[];
+}
+
+export interface PositionRecord {
+  id: string;
+  userId: string;
+  symbol: string;
+  side: 'LONG' | 'SHORT';
+  quantity: string;
+  entryPrice: string;
+  currentPrice: string;
+  margin: string;
+  leverage: number;
+  liquidationPrice?: string | null;
+  unrealizedPnl: string;
+  unrealizedPnlPercent: string;
+  realizedPnl: string;
+  tpPrice?: string | null;
+  slPrice?: string | null;
+  status: 'OPEN' | 'CLOSED' | 'PARTIALLY_CLOSED';
+  closePrice?: string | null;
+  closedAt?: string | null;
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface PricePoint {
@@ -148,11 +172,13 @@ export interface NormalizedDepth {
 export interface MarketTradeTapeItem {
   id: string;
   symbol: string;
-  price: number;
-  amount: number;
+  price: number | string;
+  amount?: number | string;
+  quantity?: number | string;
   side: 'BUY' | 'SELL';
   timestamp: number;
   liquidityRole?: 'MAKER' | 'TAKER';
+  totalValue?: string | number;
 }
 
 export interface OrderRecord {

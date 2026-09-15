@@ -35,6 +35,14 @@ const TIMEFRAMES = [
   { label: '1W', value: '1w', desc: '1 Week' },
 ];
 
+function fmtPriceRaw(p: number | string | undefined | null): string {
+  const num = typeof p === 'number' ? p : parseFloat(String(p || '0'));
+  if (isNaN(num)) return '0.00';
+  if (num >= 100) return num.toFixed(2);
+  if (num >= 1) return num.toFixed(3);
+  return num.toFixed(4);
+}
+
 export function PriceChart({
   data,
   symbol,
@@ -334,19 +342,19 @@ export function PriceChart({
           <div className="flex items-center gap-1">
             <span className="text-slate-400 dark:text-slate-500">O:</span>
             <span className="font-semibold text-slate-800 dark:text-slate-200">
-              ${displayCandle.open >= 100 ? displayCandle.open.toFixed(2) : displayCandle.open.toFixed(4)}
+              ${fmtPriceRaw(displayCandle.open)}
             </span>
           </div>
           <div className="flex items-center gap-1">
             <span className="text-slate-400 dark:text-slate-500">H:</span>
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-              ${displayCandle.high >= 100 ? displayCandle.high.toFixed(2) : displayCandle.high.toFixed(4)}
+              ${fmtPriceRaw(displayCandle.high)}
             </span>
           </div>
           <div className="flex items-center gap-1">
             <span className="text-slate-400 dark:text-slate-500">L:</span>
             <span className="font-semibold text-rose-600 dark:text-rose-400">
-              ${displayCandle.low >= 100 ? displayCandle.low.toFixed(2) : displayCandle.low.toFixed(4)}
+              ${fmtPriceRaw(displayCandle.low)}
             </span>
           </div>
           <div className="flex items-center gap-1">
@@ -356,7 +364,7 @@ export function PriceChart({
                 isCandleUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
               }`}
             >
-              ${displayCandle.close >= 100 ? displayCandle.close.toFixed(2) : displayCandle.close.toFixed(4)}
+              ${fmtPriceRaw(displayCandle.close)}
             </span>
           </div>
           <div className="flex items-center gap-1">
@@ -659,14 +667,16 @@ function ExchangeChartCanvas({
   }, [yMin, yRange, scaleY]);
 
   // Format price helper
-  const formatPrice = (p: number) => {
-    if (p >= 1000) {
-      return `$${p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatPrice = (p: number | string | undefined | null) => {
+    const num = typeof p === 'number' ? p : parseFloat(String(p || '0'));
+    if (isNaN(num)) return '$0.00';
+    if (num >= 1000) {
+      return `$${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
-    if (p >= 1) {
-      return `$${p.toFixed(2)}`;
+    if (num >= 1) {
+      return `$${num.toFixed(2)}`;
     }
-    return `$${p.toFixed(4)}`;
+    return `$${num.toFixed(4)}`;
   };
 
   // Format Time Ticks along X-Axis
@@ -885,7 +895,7 @@ function ExchangeChartCanvas({
               fontWeight="bold"
               fill={isDark ? '#cbd5e1' : '#475569'}
             >
-              H: {highestCandle.high >= 100 ? highestCandle.high.toFixed(2) : highestCandle.high.toFixed(4)}
+              H: {fmtPriceRaw(highestCandle.high)}
             </text>
           </g>
         )}
@@ -909,7 +919,7 @@ function ExchangeChartCanvas({
               fontWeight="bold"
               fill={isDark ? '#cbd5e1' : '#475569'}
             >
-              L: {lowestCandle.low >= 100 ? lowestCandle.low.toFixed(2) : lowestCandle.low.toFixed(4)}
+              L: {fmtPriceRaw(lowestCandle.low)}
             </text>
           </g>
         )}

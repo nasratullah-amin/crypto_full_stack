@@ -1,11 +1,20 @@
 import { create } from 'zustand';
-import { WalletOverview, TradeRecord, TransactionRecord, LedgerRecord, PortfolioMetrics, OrderRecord } from '../types/index.ts';
+import {
+  WalletOverview,
+  TradeRecord,
+  TransactionRecord,
+  LedgerRecord,
+  PortfolioMetrics,
+  OrderRecord,
+  PositionRecord,
+} from '../types/index.ts';
 import { api } from '../api/client.ts';
 
 interface WalletState {
   wallet: WalletOverview | null;
   trades: TradeRecord[];
   openOrders: OrderRecord[];
+  positions: PositionRecord[];
   transactions: TransactionRecord[];
   ledger: LedgerRecord[];
   portfolio: PortfolioMetrics | null;
@@ -18,7 +27,20 @@ interface WalletState {
   fetchWallet: () => Promise<void>;
   fetchTrades: () => Promise<void>;
   fetchOpenOrders: (symbol?: string) => Promise<void>;
+  fetchPositions: (symbol?: string, status?: string) => Promise<void>;
   cancelOrder: (orderId: string) => Promise<void>;
+  openPosition: (params: {
+    symbol: string;
+    side: 'LONG' | 'SHORT';
+    quantity: string;
+    leverage?: number;
+    tpPrice?: string;
+    slPrice?: string;
+    orderType?: 'MARKET' | 'LIMIT';
+    limitPrice?: string;
+  }) => Promise<any>;
+  closePosition: (positionId: string, closeQuantity?: string) => Promise<any>;
+  updateTPSL: (positionId: string, tpPrice?: string | null, slPrice?: string | null) => Promise<any>;
   fetchTransactions: (type?: string) => Promise<void>;
   fetchLedger: () => Promise<void>;
   fetchPortfolio: () => Promise<void>;
@@ -37,6 +59,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
   wallet: null,
   trades: [],
   openOrders: [],
+  positions: [],
   transactions: [],
   ledger: [],
   portfolio: null,
@@ -78,6 +101,41 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     } catch (err) {
       console.error('Failed to fetch open orders', err);
     }
+  },
+
+  fetchPositions: async (symbol?: string, status: string = 'ALL') => {
+    try {
+      let url = `/positions?status=${status}`;
+      if (symbol) url += `&symbol=${symbol}`;
+      const res = await api.get(url);
+      set({ positions: res.data?.data?.positions || [] });
+    } catch (err) {
+      console.error('Failed to fetch positions', err);
+    }
+  },
+
+  openPosition: async (params) => {
+    const res = await api.post('/positions', params);
+    await get().fetchPositions();
+    await get().fetchWallet();
+    await get().fetchPortfolio();
+    await get().fetchTrades();
+    return res.data?.data?.position;
+  },
+
+  closePosition: async (positionId: string, closeQuantity?: string) => {
+    const res = await api.post(`/positions/${positionId}/close`, { closeQuantity });
+    await get().fetchPositions();
+    await get().fetchWallet();
+    await get().fetchPortfolio();
+    await get().fetchTrades();
+    return res.data?.data;
+  },
+
+  updateTPSL: async (positionId: string, tpPrice?: string | null, slPrice?: string | null) => {
+    const res = await api.post(`/positions/${positionId}/tpsl`, { tpPrice, slPrice });
+    await get().fetchPositions();
+    return res.data?.data?.position;
   },
 
   cancelOrder: async (orderId: string) => {

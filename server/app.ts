@@ -10,6 +10,7 @@ import { walletRoutes } from './routes/wallet.routes.ts';
 import { tradeRoutes } from './routes/trade.routes.ts';
 import { transactionRoutes } from './routes/transaction.routes.ts';
 import { portfolioRoutes } from './routes/portfolio.routes.ts';
+import { positionRoutes } from './routes/position.routes.ts';
 import { notificationRoutes } from './routes/notification.routes.ts';
 import { adminRoutes } from './routes/admin.routes.ts';
 import { ApiResponse } from './utils/response.ts';
@@ -49,6 +50,7 @@ export function createApp(): Express {
   app.use('/api/trade', tradeRoutes);
   app.use('/api/transactions', transactionRoutes);
   app.use('/api/portfolio', portfolioRoutes);
+  app.use('/api/positions', positionRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/admin', adminRoutes);
 

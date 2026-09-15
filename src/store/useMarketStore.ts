@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Asset, PricePoint, CandleBar, NormalizedDepth, MarketTradeTapeItem } from '../types/index.ts';
 import { api } from '../api/client.ts';
+import { useWalletStore } from './useWalletStore.ts';
 
 interface MarketState {
   assets: Asset[];
@@ -259,7 +260,18 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     try {
       const clean = symbol.toUpperCase().replace('/USDT', '').replace('USDT', '').trim();
       const res = await api.get(`/markets/${clean}/trades?limit=30`);
-      set({ recentTrades: res.data?.data?.trades || [] });
+      const rawTrades = res.data?.data?.trades || [];
+      const normalizedTrades: MarketTradeTapeItem[] = rawTrades.map((t: any) => ({
+        id: t.id || `${Date.now()}-${Math.random()}`,
+        symbol: t.symbol || clean,
+        price: typeof t.price === 'number' ? t.price : parseFloat(t.price) || 0,
+        amount: typeof t.amount === 'number' ? t.amount : parseFloat(t.quantity ?? t.amount ?? '0') || 0,
+        quantity: t.quantity,
+        side: t.side === 'BUY' ? 'BUY' : 'SELL',
+        totalValue: t.totalValue,
+        timestamp: typeof t.timestamp === 'number' ? t.timestamp : new Date(t.timestamp).getTime() || Date.now(),
+      }));
+      set({ recentTrades: normalizedTrades });
     } catch (err) {
       console.error('Failed to fetch recent trades', err);
     }
@@ -372,6 +384,36 @@ export const useMarketStore = create<MarketState>((set, get) => ({
             priceHistory: updatedHistory,
             marketStatus: 'LIVE',
           });
+
+          // Instantly synchronize live position P&L in wallet store
+          try {
+            const walletStore = useWalletStore.getState();
+            const currentPositions = walletStore.positions;
+            if (currentPositions && currentPositions.length > 0) {
+              const livePriceNum = parseFloat(ticker.price);
+              let hasChange = false;
+              const updatedPositions = currentPositions.map((pos) => {
+                if (pos.symbol === ticker.symbol && (pos.status === 'OPEN' || pos.status === 'PARTIALLY_CLOSED')) {
+                  hasChange = true;
+                  const entryPrice = parseFloat(pos.entryPrice);
+                  const qty = parseFloat(pos.quantity);
+                  const margin = parseFloat(pos.margin);
+                  const pnl = pos.side === 'LONG' ? (livePriceNum - entryPrice) * qty : (entryPrice - livePriceNum) * qty;
+                  const pnlPct = margin > 0 ? (pnl / margin) * 100 : 0;
+                  return {
+                    ...pos,
+                    currentPrice: ticker.price,
+                    unrealizedPnl: pnl.toFixed(2),
+                    unrealizedPnlPercent: pnlPct.toFixed(2),
+                  };
+                }
+                return pos;
+              });
+              if (hasChange) {
+                useWalletStore.setState({ positions: updatedPositions });
+              }
+            }
+          } catch {}
         } catch {}
       });
 
@@ -416,11 +458,30 @@ export const useMarketStore = create<MarketState>((set, get) => ({
 
       es.addEventListener('trade', (e: MessageEvent) => {
         try {
-          const trade = JSON.parse(e.data);
+          const raw = JSON.parse(e.data);
           const currentSelected = get().selectedSymbol.toUpperCase().replace('/USDT', '').replace('USDT', '').trim();
-          if (trade.symbol === currentSelected) {
+          if (raw.symbol === currentSelected) {
+            const trade: MarketTradeTapeItem = {
+              id: raw.id || `${Date.now()}-${Math.random()}`,
+              symbol: raw.symbol,
+              price: typeof raw.price === 'number' ? raw.price : parseFloat(raw.price) || 0,
+              amount: typeof raw.amount === 'number' ? raw.amount : parseFloat(raw.quantity ?? raw.amount ?? '0') || 0,
+              quantity: raw.quantity,
+              side: raw.side === 'BUY' ? 'BUY' : 'SELL',
+              totalValue: raw.totalValue,
+              timestamp: typeof raw.timestamp === 'number' ? raw.timestamp : new Date(raw.timestamp).getTime() || Date.now(),
+            };
             const currentTrades = [trade, ...get().recentTrades.slice(0, 49)];
             set({ recentTrades: currentTrades });
+          }
+        } catch {}
+      });
+
+      es.addEventListener('positions', (e: MessageEvent) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (Array.isArray(data)) {
+            useWalletStore.setState({ positions: data });
           }
         } catch {}
       });

@@ -12,6 +12,7 @@ import {
 import { SimulatedMarketProvider } from './market/simulated.provider.ts';
 import { ExternalMarketProvider } from './market/external.provider.ts';
 import { CandleEngine, SUPPORTED_TIMEFRAMES } from './market/candle.engine.ts';
+import { PositionService } from './position.service.ts';
 
 export interface MarketStateItem {
   id: string;
@@ -97,6 +98,11 @@ export class MarketDataService {
         // Broadcast active candle update for real-time chart pulse
         this.broadcastCandle(ticker.symbol, updatedActive);
       }
+
+      // Live Position Engine: Update live P&L and evaluate TP/SL and liquidations
+      PositionService.onPriceTick(ticker.symbol, priceNum, ticker.timestamp).catch((err) => {
+        logger.error({ err, symbol: ticker.symbol }, 'Error in PositionService.onPriceTick');
+      });
     }
 
     // Synchronize to Database (debounced to once every 10 seconds per asset to optimize PostgreSQL I/O)
@@ -427,6 +433,18 @@ export class MarketDataService {
     for (const client of this.sseClients) {
       try {
         client.write(`event: candle\ndata: ${payload}\n\n`);
+      } catch {
+        this.sseClients.delete(client);
+      }
+    }
+  }
+
+  public static broadcastPositions(positions: any[]) {
+    if (this.sseClients.size === 0) return;
+    const payload = JSON.stringify(positions);
+    for (const client of this.sseClients) {
+      try {
+        client.write(`event: positions\ndata: ${payload}\n\n`);
       } catch {
         this.sseClients.delete(client);
       }

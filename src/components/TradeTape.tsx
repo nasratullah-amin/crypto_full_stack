@@ -6,10 +6,19 @@ interface TradeTapeProps {
   onPriceClick?: (price: number) => void;
 }
 
-function formatPrice(price: number): string {
-  if (price >= 100) return price.toFixed(2);
-  if (price >= 1) return price.toFixed(3);
-  return price.toFixed(4);
+function formatPrice(price: number | string | undefined | null): string {
+  const num = typeof price === 'number' ? price : parseFloat(String(price || '0'));
+  if (isNaN(num)) return '0.00';
+  if (num >= 100) return num.toFixed(2);
+  if (num >= 1) return num.toFixed(3);
+  return num.toFixed(4);
+}
+
+function formatSize(trade: MarketTradeTapeItem): string {
+  const raw = trade.amount !== undefined ? trade.amount : trade.quantity;
+  const num = typeof raw === 'number' ? raw : parseFloat(String(raw || '0'));
+  if (isNaN(num)) return '0.0000';
+  return num.toFixed(4);
 }
 
 export function TradeTape({ trades, symbol, onPriceClick }: TradeTapeProps) {
@@ -27,8 +36,9 @@ export function TradeTape({ trades, symbol, onPriceClick }: TradeTapeProps) {
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto space-y-0.5 pr-0.5">
-          {trades.map((t) => {
+          {trades.map((t, idx) => {
             const isBuy = t.side === 'BUY';
+            const priceNum = typeof t.price === 'number' ? t.price : parseFloat(String(t.price || '0'));
             const timeStr = new Date(t.timestamp).toLocaleTimeString([], {
               hour12: false,
               hour: '2-digit',
@@ -38,15 +48,19 @@ export function TradeTape({ trades, symbol, onPriceClick }: TradeTapeProps) {
 
             return (
               <div
-                key={t.id}
-                onClick={() => onPriceClick?.(t.price)}
+                key={t.id || `trade-${idx}-${t.timestamp}`}
+                onClick={() => {
+                  if (!isNaN(priceNum) && priceNum > 0) {
+                    onPriceClick?.(priceNum);
+                  }
+                }}
                 className="grid grid-cols-3 text-xs py-1 px-1 font-mono cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800/60 rounded transition group"
               >
                 <span className={`font-semibold ${isBuy ? 'text-emerald-500 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`}>
                   {formatPrice(t.price)}
                 </span>
                 <span className="text-right text-slate-700 dark:text-slate-300">
-                  {t.amount.toFixed(4)}
+                  {formatSize(t)}
                 </span>
                 <span className="text-right text-slate-400 dark:text-slate-500 text-[11px]">
                   {timeStr}

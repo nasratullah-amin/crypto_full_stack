@@ -23,13 +23,22 @@ import {
 } from 'recharts';
 
 export function PortfolioPage() {
-  const { portfolio, fetchPortfolio, wallet, fetchWallet } = useWalletStore();
+  const {
+    portfolio,
+    fetchPortfolio,
+    wallet,
+    fetchWallet,
+    positions,
+    fetchPositions,
+    closePosition,
+  } = useWalletStore();
   const { assets } = useMarketStore();
 
   useEffect(() => {
     fetchPortfolio();
     fetchWallet();
-  }, [fetchPortfolio, fetchWallet]);
+    fetchPositions();
+  }, [fetchPortfolio, fetchWallet, fetchPositions]);
 
   // Combine server position metrics with real-time live ticker prices
   const livePositions = useMemo(() => {
@@ -64,7 +73,7 @@ export function PortfolioPage() {
       const totalAmount = parseFloat(serverPos?.total || String(available + locked));
 
       const avgEntryPrice = parseFloat(serverPos?.avgEntryPrice || '0');
-      const currentPrice = liveData?.currentPrice || parseFloat(serverPos?.currentPrice || '0');
+      const currentPrice = parseFloat(String(liveData?.currentPrice || serverPos?.currentPrice || '0')) || 0;
       const marketValue = totalAmount * currentPrice;
 
       // Unrealized P&L = (currentPrice - avgEntryPrice) * totalAmount
@@ -98,6 +107,19 @@ export function PortfolioPage() {
     return result.filter((p) => p.totalAmount > 0 || p.realizedPL !== 0);
   }, [portfolio, wallet, assets]);
 
+  // Leveraged margin positions from positions table
+  const activeMarginPositions = useMemo(() => {
+    return positions.filter((p) => p.status === 'OPEN' || p.status === 'PARTIALLY_CLOSED');
+  }, [positions]);
+
+  const leveragedUnrealized = useMemo(() => {
+    return activeMarginPositions.reduce((acc, p) => acc + parseFloat(p.unrealizedPnl || '0'), 0);
+  }, [activeMarginPositions]);
+
+  const leveragedRealized = useMemo(() => {
+    return positions.reduce((acc, p) => acc + parseFloat(p.realizedPnl || '0'), 0);
+  }, [positions]);
+
   // Aggregate total live portfolio value
   const totalLivePortfolioValue = useMemo(() => {
     const usdtBalance = wallet?.balances?.find((b) => b.symbol.toUpperCase() === 'USDT');
@@ -106,17 +128,19 @@ export function PortfolioPage() {
     const usdtTotal = usdtAvailable + usdtLocked;
 
     const cryptoValue = livePositions.reduce((acc, p) => acc + p.marketValue, 0);
-    return usdtTotal + cryptoValue;
-  }, [wallet, livePositions]);
+    return usdtTotal + cryptoValue + leveragedUnrealized;
+  }, [wallet, livePositions, leveragedUnrealized]);
 
   // Aggregate live net P&L
   const totalUnrealizedPL = useMemo(() => {
-    return livePositions.reduce((acc, p) => acc + p.unrealizedPL, 0);
-  }, [livePositions]);
+    const spotUnrealized = livePositions.reduce((acc, p) => acc + p.unrealizedPL, 0);
+    return spotUnrealized + leveragedUnrealized;
+  }, [livePositions, leveragedUnrealized]);
 
   const totalRealizedPL = useMemo(() => {
-    return livePositions.reduce((acc, p) => acc + p.realizedPL, 0);
-  }, [livePositions]);
+    const spotRealized = livePositions.reduce((acc, p) => acc + p.realizedPL, 0);
+    return spotRealized + leveragedRealized;
+  }, [livePositions, leveragedRealized]);
 
   const totalNetPL = totalUnrealizedPL + totalRealizedPL;
   const isNetProfit = totalNetPL >= 0;
@@ -247,6 +271,114 @@ export function PortfolioPage() {
         </div>
       </div>
 
+      {/* Active Leveraged / Margin Positions Section */}
+      {activeMarginPositions.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
+            <div className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-emerald-500" />
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Active Margin / Futures Positions
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+              {activeMarginPositions.length} active position{activeMarginPositions.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[850px]">
+              <thead>
+                <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                  <th className="pb-3 pl-2">Contract</th>
+                  <th className="pb-3">Side</th>
+                  <th className="pb-3 text-right">Size</th>
+                  <th className="pb-3 text-right">Entry Price</th>
+                  <th className="pb-3 text-right">Mark Price</th>
+                  <th className="pb-3 text-right">Liq Price</th>
+                  <th className="pb-3 text-right">Margin</th>
+                  <th className="pb-3 text-right">Unrealized P&L</th>
+                  <th className="pb-3 text-right">TP / SL</th>
+                  <th className="pb-3 pr-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono text-xs">
+                {activeMarginPositions.map((pos) => {
+                  const isProfit = parseFloat(pos.unrealizedPnl || '0') >= 0;
+                  return (
+                    <tr key={pos.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="py-3.5 pl-2 font-bold text-slate-900 dark:text-slate-100 font-sans">
+                        <div className="flex items-center gap-1.5">
+                          <span>{pos.symbol}/USDT</span>
+                          <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-mono font-bold">
+                            {pos.leverage}x
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3.5">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                            pos.side === 'LONG'
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {pos.side}
+                        </span>
+                      </td>
+                      <td className="py-3.5 text-right font-medium text-slate-800 dark:text-slate-200">
+                        {pos.quantity} {pos.symbol}
+                      </td>
+                      <td className="py-3.5 text-right text-slate-600 dark:text-slate-400">
+                        ${pos.entryPrice}
+                      </td>
+                      <td className="py-3.5 text-right font-bold text-slate-900 dark:text-slate-100">
+                        ${pos.currentPrice}
+                      </td>
+                      <td className="py-3.5 text-right font-bold text-amber-500">
+                        {pos.liquidationPrice ? `$${pos.liquidationPrice}` : '—'}
+                      </td>
+                      <td className="py-3.5 text-right text-slate-600 dark:text-slate-400">
+                        ${pos.margin}
+                      </td>
+                      <td
+                        className={`py-3.5 text-right font-bold ${
+                          isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {isProfit ? `+$${pos.unrealizedPnl}` : `-$${Math.abs(parseFloat(pos.unrealizedPnl)).toFixed(2)}`}
+                        <span className="ml-1 text-[10px]">({isProfit ? '+' : ''}{pos.unrealizedPnlPercent}%)</span>
+                      </td>
+                      <td className="py-3.5 text-right text-[11px] text-slate-500 dark:text-slate-400">
+                        <div>TP: {pos.tpPrice ? `$${pos.tpPrice}` : '—'}</div>
+                        <div>SL: {pos.slPrice ? `$${pos.slPrice}` : '—'}</div>
+                      </td>
+                      <td className="py-3.5 pr-2 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Link
+                            to={`/trade/${pos.symbol}`}
+                            className="text-[11px] font-sans font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                          >
+                            Trade
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => closePosition(pos.id)}
+                            className="px-2 py-1 rounded-lg text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition cursor-pointer"
+                          >
+                            Close
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Holdings & Positions Table (Requirement 16) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm overflow-hidden">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
@@ -312,10 +444,10 @@ export function PortfolioPage() {
                         {pos.avgEntryPrice > 0 ? `$${pos.avgEntryPrice.toFixed(2)}` : '—'}
                       </td>
                       <td className="py-3.5 text-right font-bold text-slate-900 dark:text-slate-100">
-                        ${pos.currentPrice.toFixed(2)}
+                        ${(typeof pos.currentPrice === 'number' ? pos.currentPrice : parseFloat(String(pos.currentPrice || '0'))).toFixed(2)}
                       </td>
                       <td className="py-3.5 text-right font-bold text-slate-900 dark:text-slate-100">
-                        ${pos.marketValue.toFixed(2)}
+                        ${(typeof pos.marketValue === 'number' ? pos.marketValue : parseFloat(String(pos.marketValue || '0'))).toFixed(2)}
                       </td>
                       <td
                         className={`py-3.5 text-right font-bold ${
@@ -342,7 +474,7 @@ export function PortfolioPage() {
                       </td>
                       <td className="py-3.5 pr-2 text-right">
                         <Link
-                          to={`/exchange?symbol=${pos.symbol}`}
+                          to={`/trade/${pos.symbol}`}
                           className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
                         >
                           <span>Trade</span>

@@ -9,10 +9,12 @@ interface OrderBookProps {
   onPriceClick?: (price: number) => void;
 }
 
-function formatOrderPrice(price: number): string {
-  if (price >= 100) return price.toFixed(2);
-  if (price >= 1) return price.toFixed(3);
-  return price.toFixed(4);
+function formatOrderPrice(price: number | string | undefined | null): string {
+  const num = typeof price === 'number' ? price : parseFloat(String(price || '0'));
+  if (isNaN(num)) return '0.00';
+  if (num >= 100) return num.toFixed(2);
+  if (num >= 1) return num.toFixed(3);
+  return num.toFixed(4);
 }
 
 export function OrderBook({ orderBook, recentTrades = [], onPriceClick }: OrderBookProps) {
@@ -153,11 +155,16 @@ export function OrderBook({ orderBook, recentTrades = [], onPriceClick }: OrderB
           {depthMode !== 'bids' && (
             <div className="space-y-0.5 flex-1 flex flex-col justify-end overflow-hidden">
               {asksToShow.map(([price, size, total], idx) => {
-                const depthPercent = Math.min(100, Math.round((total / maxTotal) * 100));
+                const pNum = typeof price === 'number' ? price : parseFloat(String(price || '0'));
+                const sNum = typeof size === 'number' ? size : parseFloat(String(size || '0')) || 0;
+                const tNum = typeof total === 'number' ? total : parseFloat(String(total || '0')) || 0;
+                const depthPercent = Math.min(100, Math.round((tNum / maxTotal) * 100));
                 return (
                   <div
                     key={`ask-${idx}`}
-                    onClick={() => onPriceClick?.(price)}
+                    onClick={() => {
+                      if (!isNaN(pNum) && pNum > 0) onPriceClick?.(pNum);
+                    }}
                     className="relative grid grid-cols-3 text-xs py-0.5 px-1 font-mono cursor-pointer hover:bg-rose-500/10 dark:hover:bg-rose-500/15 rounded transition group"
                   >
                     <div
@@ -168,10 +175,10 @@ export function OrderBook({ orderBook, recentTrades = [], onPriceClick }: OrderB
                       {formatOrderPrice(price)}
                     </span>
                     <span className="text-right text-slate-700 dark:text-slate-300 relative z-10">
-                      {size.toFixed(4)}
+                      {sNum.toFixed(4)}
                     </span>
                     <span className="text-right text-slate-500 dark:text-slate-400 text-[11px] relative z-10">
-                      {total.toFixed(4)}
+                      {tNum.toFixed(4)}
                     </span>
                   </div>
                 );
@@ -181,7 +188,10 @@ export function OrderBook({ orderBook, recentTrades = [], onPriceClick }: OrderB
 
           {/* Current Spread Price Indicator */}
           <div
-            onClick={() => onPriceClick?.(orderBook.currentPrice)}
+            onClick={() => {
+              const cp = typeof orderBook.currentPrice === 'number' ? orderBook.currentPrice : parseFloat(String(orderBook.currentPrice || '0'));
+              if (!isNaN(cp) && cp > 0) onPriceClick?.(cp);
+            }}
             className="py-1.5 my-1 px-2.5 bg-slate-50 dark:bg-slate-950/80 rounded-2xl border border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs font-mono cursor-pointer hover:border-emerald-500/40 transition"
           >
             <div className="flex items-center gap-1.5">
@@ -201,11 +211,16 @@ export function OrderBook({ orderBook, recentTrades = [], onPriceClick }: OrderB
           {depthMode !== 'asks' && (
             <div className="space-y-0.5 flex-1 overflow-hidden">
               {bidsToShow.map(([price, size, total], idx) => {
-                const depthPercent = Math.min(100, Math.round((total / maxTotal) * 100));
+                const pNum = typeof price === 'number' ? price : parseFloat(String(price || '0'));
+                const sNum = typeof size === 'number' ? size : parseFloat(String(size || '0')) || 0;
+                const tNum = typeof total === 'number' ? total : parseFloat(String(total || '0')) || 0;
+                const depthPercent = Math.min(100, Math.round((tNum / maxTotal) * 100));
                 return (
                   <div
                     key={`bid-${idx}`}
-                    onClick={() => onPriceClick?.(price)}
+                    onClick={() => {
+                      if (!isNaN(pNum) && pNum > 0) onPriceClick?.(pNum);
+                    }}
                     className="relative grid grid-cols-3 text-xs py-0.5 px-1 font-mono cursor-pointer hover:bg-emerald-500/10 dark:hover:bg-emerald-500/15 rounded transition group"
                   >
                     <div
@@ -216,10 +231,10 @@ export function OrderBook({ orderBook, recentTrades = [], onPriceClick }: OrderB
                       {formatOrderPrice(price)}
                     </span>
                     <span className="text-right text-slate-700 dark:text-slate-300 relative z-10">
-                      {size.toFixed(4)}
+                      {sNum.toFixed(4)}
                     </span>
                     <span className="text-right text-slate-500 dark:text-slate-400 text-[11px] relative z-10">
-                      {total.toFixed(4)}
+                      {tNum.toFixed(4)}
                     </span>
                   </div>
                 );

@@ -118,6 +118,53 @@ export class PortfolioService {
 
     const netProfitLoss = FinancialMath.add(totalUnrealizedPL, totalRealizedPL);
 
+    // Fetch live leveraged / margin positions
+    const leveragedPositions = await prisma.position.findMany({
+      where: { userId },
+    });
+
+    let leveragedUnrealized = 0;
+    let leveragedRealized = 0;
+    const formattedLeveragedPositions = leveragedPositions.map((pos) => {
+      const liveMarket = prisma.asset ? (pos.symbol === 'BTC' ? 76500 : 2680) : 0; // fallback
+      const currentPriceNum = parseFloat(pos.currentPrice) || liveMarket;
+      const entryPriceNum = parseFloat(pos.entryPrice);
+      const qtyNum = parseFloat(pos.quantity);
+      const marginNum = parseFloat(pos.margin);
+
+      let uPnl = 0;
+      let uPnlPct = 0;
+      if (pos.status === 'OPEN' || pos.status === 'PARTIALLY_CLOSED') {
+        uPnl = pos.side === 'LONG' ? (currentPriceNum - entryPriceNum) * qtyNum : (entryPriceNum - currentPriceNum) * qtyNum;
+        if (marginNum > 0) uPnlPct = (uPnl / marginNum) * 100;
+        leveragedUnrealized += uPnl;
+      }
+      leveragedRealized += parseFloat(pos.realizedPnl || '0');
+
+      return {
+        id: pos.id,
+        symbol: pos.symbol,
+        side: pos.side,
+        quantity: pos.quantity,
+        entryPrice: pos.entryPrice,
+        currentPrice: currentPriceNum.toFixed(pos.symbol === 'ADA' ? 4 : 2),
+        margin: pos.margin,
+        leverage: pos.leverage,
+        liquidationPrice: pos.liquidationPrice,
+        unrealizedPnl: uPnl.toFixed(2),
+        unrealizedPnlPercent: uPnlPct.toFixed(2),
+        realizedPnl: pos.realizedPnl,
+        tpPrice: pos.tpPrice,
+        slPrice: pos.slPrice,
+        status: pos.status,
+        createdAt: pos.createdAt,
+      };
+    });
+
+    const combinedUnrealized = (parseFloat(totalUnrealizedPL) + leveragedUnrealized).toFixed(2);
+    const combinedRealized = (parseFloat(totalRealizedPL) + leveragedRealized).toFixed(2);
+    const combinedNet = (parseFloat(combinedUnrealized) + parseFloat(combinedRealized)).toFixed(2);
+
     const allocation = walletOverview.balances
       .filter((b) => parseFloat(b.valueInUSDT) > 0)
       .map((b) => ({
@@ -133,11 +180,12 @@ export class PortfolioService {
 
     return {
       totalEstimatedUSDT: currentHoldingsValue,
-      unrealizedProfitLoss: FinancialMath.formatCurrency(totalUnrealizedPL, 2),
-      realizedProfitLoss: FinancialMath.formatCurrency(totalRealizedPL, 2),
-      netProfitLoss: FinancialMath.formatCurrency(netProfitLoss, 2),
+      unrealizedProfitLoss: combinedUnrealized,
+      realizedProfitLoss: combinedRealized,
+      netProfitLoss: combinedNet,
       tradesCount: trades.length,
       positions,
+      leveragedPositions: formattedLeveragedPositions,
       allocation,
       balances: walletOverview.balances,
     };
