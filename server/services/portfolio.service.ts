@@ -8,24 +8,115 @@ export class PortfolioService {
     const trades = await prisma.trade.findMany({
       where: { userId },
       include: { baseAsset: true },
+      orderBy: { createdAt: 'asc' },
     });
 
-    let totalInvestedUSDT = '0.00';
-    let totalRealizedFromSales = '0.00';
+    // Track running position and realized P&L per asset
+    const assetPositions: Record<
+      string,
+      {
+        posQty: string;
+        avgEntryPrice: string;
+        totalRealizedPL: string;
+      }
+    > = {};
 
     for (const trade of trades) {
+      const sym = trade.baseAsset?.symbol || 'BTC';
+      if (!assetPositions[sym]) {
+        assetPositions[sym] = {
+          posQty: '0.00000000',
+          avgEntryPrice: '0.00000000',
+          totalRealizedPL: '0.00000000',
+        };
+      }
+
+      const pos = assetPositions[sym];
+      const tradeQty = trade.quantity;
+      const tradePrice = trade.price;
+      const tradeFee = trade.fee || '0.00';
+
       if (trade.side === 'BUY') {
-        totalInvestedUSDT = FinancialMath.add(totalInvestedUSDT, trade.totalValue);
+        const cost = FinancialMath.multiply(tradeQty, tradePrice);
+        const newQty = FinancialMath.add(pos.posQty, tradeQty);
+        if (parseFloat(pos.posQty) <= 0) {
+          pos.avgEntryPrice = tradePrice;
+        } else if (parseFloat(newQty) > 0) {
+          const prevTotalCost = FinancialMath.multiply(pos.posQty, pos.avgEntryPrice);
+          pos.avgEntryPrice = FinancialMath.divide(FinancialMath.add(prevTotalCost, cost), newQty);
+        }
+        pos.posQty = newQty;
       } else {
-        totalRealizedFromSales = FinancialMath.add(totalRealizedFromSales, trade.totalValue);
+        // SELL
+        const currentAvg = pos.avgEntryPrice;
+        const priceDelta = FinancialMath.subtract(tradePrice, currentAvg);
+        const grossSalePL = FinancialMath.multiply(tradeQty, priceDelta);
+        const netSalePL = FinancialMath.subtract(grossSalePL, tradeFee);
+
+        pos.totalRealizedPL = FinancialMath.add(pos.totalRealizedPL, netSalePL);
+        const remainingQty = FinancialMath.subtract(pos.posQty, tradeQty);
+        pos.posQty = parseFloat(remainingQty) > 0 ? remainingQty : '0.00000000';
+        if (parseFloat(pos.posQty) <= 0) {
+          pos.avgEntryPrice = '0.00000000';
+        }
       }
     }
 
     const currentHoldingsValue = walletOverview.totalEstimatedUSDT;
-    const netProfitLoss = FinancialMath.subtract(
-      FinancialMath.add(currentHoldingsValue, totalRealizedFromSales),
-      totalInvestedUSDT.startsWith('0') && totalInvestedUSDT === '0.00' ? currentHoldingsValue : totalInvestedUSDT
-    );
+    let totalUnrealizedPL = '0.00000000';
+    let totalRealizedPL = '0.00000000';
+
+    // Build positions array for all assets held or traded
+    const positions = walletOverview.balances
+      .filter((b) => parseFloat(b.total) > 0 || (assetPositions[b.symbol] && parseFloat(assetPositions[b.symbol].totalRealizedPL) !== 0))
+      .map((b) => {
+        const sym = b.symbol;
+        const isUSDT = sym === 'USDT';
+        const tracker = assetPositions[sym] || {
+          posQty: '0.00000000',
+          avgEntryPrice: '0.00000000',
+          totalRealizedPL: '0.00000000',
+        };
+
+        const totalQty = b.total;
+        const currentPrice = isUSDT ? '1.00' : b.price || '0.00';
+        const marketValue = isUSDT ? totalQty : FinancialMath.multiply(totalQty, currentPrice);
+        const avgEntry = isUSDT ? '1.00' : tracker.avgEntryPrice;
+        const costBasis = isUSDT ? totalQty : FinancialMath.multiply(totalQty, avgEntry);
+
+        let unrealizedPL = '0.00000000';
+        let unrealizedPLPercent = '0.00';
+
+        if (!isUSDT && parseFloat(totalQty) > 0 && parseFloat(avgEntry) > 0) {
+          unrealizedPL = FinancialMath.subtract(marketValue, costBasis);
+          const pct = FinancialMath.multiply(
+            FinancialMath.divide(FinancialMath.subtract(currentPrice, avgEntry), avgEntry),
+            '100'
+          );
+          unrealizedPLPercent = FinancialMath.formatCurrency(pct, 2);
+        }
+
+        const realizedPL = tracker.totalRealizedPL;
+        totalUnrealizedPL = FinancialMath.add(totalUnrealizedPL, unrealizedPL);
+        totalRealizedPL = FinancialMath.add(totalRealizedPL, realizedPL);
+
+        return {
+          symbol: sym,
+          name: b.name,
+          total: b.total,
+          available: b.available,
+          locked: b.locked,
+          currentPrice: FinancialMath.formatCurrency(currentPrice, parseFloat(currentPrice) >= 100 ? 2 : 4),
+          avgEntryPrice: FinancialMath.formatCurrency(avgEntry, parseFloat(avgEntry) >= 100 ? 2 : 4),
+          marketValue: FinancialMath.formatCurrency(marketValue, 2),
+          costBasis: FinancialMath.formatCurrency(costBasis, 2),
+          unrealizedPL: FinancialMath.formatCurrency(unrealizedPL, 2),
+          unrealizedPLPercent,
+          realizedPL: FinancialMath.formatCurrency(realizedPL, 2),
+        };
+      });
+
+    const netProfitLoss = FinancialMath.add(totalUnrealizedPL, totalRealizedPL);
 
     const allocation = walletOverview.balances
       .filter((b) => parseFloat(b.valueInUSDT) > 0)
@@ -42,8 +133,11 @@ export class PortfolioService {
 
     return {
       totalEstimatedUSDT: currentHoldingsValue,
+      unrealizedProfitLoss: FinancialMath.formatCurrency(totalUnrealizedPL, 2),
+      realizedProfitLoss: FinancialMath.formatCurrency(totalRealizedPL, 2),
       netProfitLoss: FinancialMath.formatCurrency(netProfitLoss, 2),
       tradesCount: trades.length,
+      positions,
       allocation,
       balances: walletOverview.balances,
     };

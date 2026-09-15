@@ -73,9 +73,9 @@ export class SimulatedMarketProvider implements MarketDataProvider {
   }
 
   public async initialize(): Promise<void> {
-    // Generate initial historical 1-minute candles for all assets (1440 minutes = 24 hours)
+    // Generate initial historical 1-minute candles for all assets (4320 minutes = 72 hours / 3 full days)
     for (const [symbol, asset] of this.assets.entries()) {
-      const history = this.generateHistorical1mCandles(asset, 1440);
+      const history = this.generateHistorical1mCandles(asset, 4320);
       CandleEngine.seed1mCandles(symbol, history);
     }
 
@@ -285,8 +285,13 @@ export class SimulatedMarketProvider implements MarketDataProvider {
     return tickers;
   }
 
-  public async fetchKlines(symbol: string, timeframe: string): Promise<NormalizedKline[]> {
-    return CandleEngine.aggregateCandles(symbol, timeframe);
+  public async fetchKlines(
+    symbol: string,
+    timeframe: string,
+    limit?: number,
+    beforeTime?: number
+  ): Promise<NormalizedKline[]> {
+    return CandleEngine.aggregateCandles(symbol, timeframe, limit, beforeTime);
   }
 
   public async fetchOrderBook(symbol: string, currentPrice: number): Promise<NormalizedDepth> {

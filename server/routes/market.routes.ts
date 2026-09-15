@@ -35,8 +35,15 @@ router.get('/stream', (req: Request, res: Response) => {
 router.get('/:symbol/history', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { symbol } = req.params;
-    const timeframe = (req.query.timeframe as string) || '24h';
-    const data = await MarketService.getAssetPriceHistory(symbol, timeframe);
+    const timeframe = (req.query.timeframe as string) || '15m';
+    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : undefined;
+    const before = req.query.before
+      ? parseInt(req.query.before as string, 10)
+      : req.query.endTime
+      ? parseInt(req.query.endTime as string, 10)
+      : undefined;
+
+    const data = await MarketService.getAssetPriceHistory(symbol, timeframe, limit, before);
     return ApiResponse.success(res, data);
   } catch (err) {
     next(err);

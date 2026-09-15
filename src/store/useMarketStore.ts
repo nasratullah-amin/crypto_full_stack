@@ -16,6 +16,8 @@ interface MarketState {
   selectedTimeframe: string;
   priceHistory: PricePoint[];
   candles: CandleBar[];
+  hasMoreCandles: boolean;
+  loadingOlderCandles: boolean;
   orderBook: OrderBookDepth | null;
   marketStatus: 'LIVE' | 'CONNECTING' | 'STALE' | 'OFFLINE';
   isSimulated: boolean;
@@ -27,6 +29,7 @@ interface MarketState {
   setTimeframe: (timeframe: string) => void;
   fetchMarkets: () => Promise<void>;
   fetchAssetHistory: (symbol: string, timeframe?: string) => Promise<void>;
+  loadOlderCandles: () => Promise<void>;
   fetchOrderBook: (symbol: string) => Promise<void>;
   initRealtimeStream: () => void;
   closeRealtimeStream: () => void;
@@ -38,9 +41,11 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   assets: [],
   selectedSymbol: 'BTC',
   selectedAsset: null,
-  selectedTimeframe: '24h',
+  selectedTimeframe: '15m',
   priceHistory: [],
   candles: [],
+  hasMoreCandles: true,
+  loadingOlderCandles: false,
   orderBook: null,
   marketStatus: 'CONNECTING',
   isSimulated: true,
@@ -174,6 +179,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
         chartLoading: false,
         selectedAsset: updatedSelected,
         assets: updatedAssets.length > 0 ? updatedAssets : get().assets,
+        hasMoreCandles: sortedCandles.length > 0,
         ...(serverStatus ? { marketStatus: serverStatus } : {}),
       });
     } catch (err) {
@@ -181,6 +187,64 @@ export const useMarketStore = create<MarketState>((set, get) => ({
         set({ chartLoading: false });
       }
       console.error('Failed to fetch asset history', err);
+    }
+  },
+
+  loadOlderCandles: async () => {
+    const currentCandles = get().candles;
+    if (get().loadingOlderCandles || !get().hasMoreCandles || currentCandles.length === 0) {
+      return;
+    }
+
+    const oldest = currentCandles[0];
+    if (!oldest || !oldest.time) return;
+
+    set({ loadingOlderCandles: true });
+    try {
+      const clean = get().selectedSymbol.toUpperCase().replace('/USDT', '').replace('USDT', '').trim();
+      const tf = get().selectedTimeframe || '15m';
+      const res = await api.get(`/markets/${clean}/history?timeframe=${tf}&before=${oldest.time}&limit=60`);
+      const olderCandles: CandleBar[] = res.data?.data?.candles || [];
+
+      if (olderCandles.length === 0) {
+        set({ hasMoreCandles: false, loadingOlderCandles: false });
+        return;
+      }
+
+      // Merge and deduplicate
+      const candleMap = new Map<number, CandleBar>();
+      for (const c of olderCandles) {
+        if (c.time && c.open > 0 && c.close > 0) {
+          candleMap.set(c.time, {
+            time: c.time,
+            timestamp: c.timestamp || new Date(c.time).toISOString(),
+            open: c.open,
+            high: Math.max(c.open, c.close, c.high || c.open),
+            low: Math.min(c.open, c.close, c.low > 0 ? c.low : Math.min(c.open, c.close)),
+            close: c.close,
+            volume: c.volume || 0,
+          });
+        }
+      }
+      for (const c of currentCandles) {
+        candleMap.set(c.time, c);
+      }
+
+      const merged = Array.from(candleMap.values()).sort((a, b) => a.time - b.time);
+      const mergedHistory = merged.map((c) => ({
+        price: c.close,
+        timestamp: c.timestamp,
+      }));
+
+      set({
+        candles: merged,
+        priceHistory: mergedHistory,
+        loadingOlderCandles: false,
+        hasMoreCandles: olderCandles.length >= 20,
+      });
+    } catch (err) {
+      console.error('Failed to load older candles', err);
+      set({ loadingOlderCandles: false });
     }
   },
 

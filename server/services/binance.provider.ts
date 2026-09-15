@@ -132,7 +132,7 @@ export class BinancePublicMarketDataProvider {
   }
 
   public static mapTimeframeToBinanceInterval(timeframe: string): { interval: string; limit: number; bucketMs: number } {
-    const tf = (timeframe || '24h').toLowerCase();
+    const tf = (timeframe || '15m').toLowerCase();
     switch (tf) {
       case '1h':
         return { interval: '1m', limit: 60, bucketMs: 60 * 1000 };
@@ -144,20 +144,48 @@ export class BinancePublicMarketDataProvider {
         return { interval: '1h', limit: 168, bucketMs: 60 * 60 * 1000 };
       case '30d':
         return { interval: '4h', limit: 180, bucketMs: 4 * 3600 * 1000 };
+      case '1m':
+        return { interval: '1m', limit: 120, bucketMs: 60 * 1000 };
+      case '3m':
+        return { interval: '3m', limit: 100, bucketMs: 3 * 60 * 1000 };
+      case '5m':
+        return { interval: '5m', limit: 100, bucketMs: 5 * 60 * 1000 };
+      case '15m':
+        return { interval: '15m', limit: 96, bucketMs: 15 * 60 * 1000 };
+      case '30m':
+        return { interval: '30m', limit: 96, bucketMs: 30 * 60 * 1000 };
+      case '2h':
+        return { interval: '2h', limit: 72, bucketMs: 2 * 3600 * 1000 };
+      case '6h':
+        return { interval: '6h', limit: 60, bucketMs: 6 * 3600 * 1000 };
+      case '12h':
+        return { interval: '12h', limit: 60, bucketMs: 12 * 3600 * 1000 };
+      case '1d':
+        return { interval: '1d', limit: 60, bucketMs: 24 * 3600 * 1000 };
+      case '1w':
+        return { interval: '1w', limit: 52, bucketMs: 7 * 24 * 3600 * 1000 };
       case 'all':
       default:
         return { interval: '1d', limit: 365, bucketMs: 24 * 3600 * 1000 };
     }
   }
 
-  public static async fetchKlines(symbol: string, timeframe: string): Promise<NormalizedKline[]> {
+  public static async fetchKlines(
+    symbol: string,
+    timeframe: string,
+    limitParam?: number,
+    endTimeParam?: number
+  ): Promise<NormalizedKline[]> {
     const binanceSymbol = this.normalizeToBinanceSymbol(symbol);
     if (!binanceSymbol) return [];
 
-    const { interval, limit } = this.mapTimeframeToBinanceInterval(timeframe);
+    const { interval, limit: defaultLimit } = this.mapTimeframeToBinanceInterval(timeframe);
+    const limit = limitParam || defaultLimit;
+    const endParam = endTimeParam ? `&endTime=${endTimeParam}` : '';
+
     const endpoints = [
-      `${config.BINANCE_REST_BASE}/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${limit}`,
-      `${config.BINANCE_REST_FALLBACK}/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${limit}`,
+      `${config.BINANCE_REST_BASE}/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${limit}${endParam}`,
+      `${config.BINANCE_REST_FALLBACK}/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${limit}${endParam}`,
     ];
 
     for (const url of endpoints) {

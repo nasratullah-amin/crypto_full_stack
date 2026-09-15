@@ -114,15 +114,20 @@ export class ExternalMarketProvider implements MarketDataProvider {
     return await BinancePublicMarketDataProvider.fetch24hrTickers();
   }
 
-  public async fetchKlines(symbol: string, timeframe: string): Promise<NormalizedKline[]> {
-    const raw = await BinancePublicMarketDataProvider.fetchKlines(symbol, timeframe);
+  public async fetchKlines(
+    symbol: string,
+    timeframe: string,
+    limit?: number,
+    beforeTime?: number
+  ): Promise<NormalizedKline[]> {
+    const raw = await BinancePublicMarketDataProvider.fetchKlines(symbol, timeframe, limit, beforeTime);
     if (raw.length > 0) {
       // Seed the engine with these real historical candles
       CandleEngine.seed1mCandles(symbol, raw);
       return raw;
     }
     // Fall back to CandleEngine's aggregated candles
-    return CandleEngine.aggregateCandles(symbol, timeframe);
+    return CandleEngine.aggregateCandles(symbol, timeframe, limit, beforeTime);
   }
 
   public async fetchOrderBook(symbol: string, currentPrice: number): Promise<NormalizedDepth> {

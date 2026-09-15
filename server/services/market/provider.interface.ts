@@ -34,7 +34,7 @@ export interface MarketDataProvider {
   initialize(): Promise<void>;
   stop(): void;
   fetch24hrTickers(): Promise<NormalizedTicker[]>;
-  fetchKlines(symbol: string, timeframe: string): Promise<NormalizedKline[]>;
+  fetchKlines(symbol: string, timeframe: string, limit?: number, beforeTime?: number): Promise<NormalizedKline[]>;
   fetchOrderBook(symbol: string, currentPrice: number): Promise<NormalizedDepth>;
   onTicker(cb: (ticker: NormalizedTicker) => void): void;
   onStatus(cb: (status: 'LIVE' | 'CONNECTING' | 'STALE' | 'OFFLINE') => void): void;

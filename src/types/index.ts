@@ -84,10 +84,28 @@ export interface NotificationRecord {
   createdAt: string;
 }
 
+export interface PositionItem {
+  symbol: string;
+  name: string;
+  total: string;
+  available: string;
+  locked: string;
+  currentPrice: string;
+  avgEntryPrice: string;
+  marketValue: string;
+  costBasis: string;
+  unrealizedPL: string;
+  unrealizedPLPercent: string;
+  realizedPL: string;
+}
+
 export interface PortfolioMetrics {
   totalEstimatedUSDT: string;
+  unrealizedProfitLoss?: string;
+  realizedProfitLoss?: string;
   netProfitLoss: string;
   tradesCount: number;
+  positions?: PositionItem[];
   allocation: {
     symbol: string;
     name: string;

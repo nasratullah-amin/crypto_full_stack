@@ -66,6 +66,8 @@ export interface DBTrade {
   totalValue: string;
   fee: string;
   createdAt: Date;
+  baseAsset?: DBAsset | { symbol: string; name: string };
+  quoteAsset?: DBAsset | { symbol: string; name: string };
 }
 
 export interface DBLedgerEntry {

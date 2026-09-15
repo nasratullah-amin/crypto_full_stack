@@ -39,8 +39,13 @@ export class MarketService {
     return await MarketDataService.getMarkets();
   }
 
-  static async getAssetPriceHistory(symbol: string, timeframe: string = '24h') {
-    return await MarketDataService.getPriceHistoryAndCandles(symbol, timeframe);
+  static async getAssetPriceHistory(
+    symbol: string,
+    timeframe: string = '15m',
+    limit?: number,
+    before?: number
+  ) {
+    return await MarketDataService.getPriceHistoryAndCandles(symbol, timeframe, limit, before);
   }
 
   static async getOrderBook(symbol: string) {

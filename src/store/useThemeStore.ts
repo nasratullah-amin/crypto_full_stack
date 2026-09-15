@@ -12,19 +12,17 @@ interface ThemeState {
 const STORAGE_KEY = 'khan_exchange_theme';
 
 function getInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'dark' || saved === 'light') {
       return saved;
     }
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-      return 'light';
-    }
   } catch (e) {
     // Ignore localStorage errors
   }
-  return 'dark';
+  // Requirement 25: The application must open by default in LIGHT THEME
+  return 'light';
 }
 
 function applyThemeClass(theme: ThemeMode) {

@@ -190,16 +190,21 @@ export class MarketDataService {
     });
   }
 
-  public static async getPriceHistoryAndCandles(symbol: string, timeframe: string = '15m') {
+  public static async getPriceHistoryAndCandles(
+    symbol: string,
+    timeframe: string = '15m',
+    limit?: number,
+    beforeTime?: number
+  ) {
     const sym = symbol.toUpperCase();
     const asset = await prisma.asset.findUnique({ where: { symbol: sym } });
 
-    // 1. Fetch multi-timeframe aggregated candles from CandleEngine
+    // 1. Fetch multi-timeframe aggregated candles from active provider / CandleEngine
     let candles: NormalizedKline[] = [];
     if (this.activeProvider) {
-      candles = await this.activeProvider.fetchKlines(sym, timeframe);
+      candles = await this.activeProvider.fetchKlines(sym, timeframe, limit, beforeTime);
     } else {
-      candles = CandleEngine.aggregateCandles(sym, timeframe);
+      candles = CandleEngine.aggregateCandles(sym, timeframe, limit, beforeTime);
     }
 
     // 2. If candles are empty, fallback to DB history aggregation
@@ -210,9 +215,9 @@ export class MarketDataService {
     // 3. Ensure valid OHLC relationships
     candles = candles.map((c) => CandleEngine.sanitizeKline(c)).sort((a, b) => a.time - b.time);
 
-    // 4. Align most recent candle close with live ticker price
+    // 4. Align most recent candle close with live ticker price ONLY if inspecting latest candles (no beforeTime)
     const liveTicker = this.tickers.get(sym);
-    if (liveTicker && candles.length > 0) {
+    if (!beforeTime && liveTicker && candles.length > 0) {
       const lastCandle = candles[candles.length - 1];
       const livePrice = parseFloat(liveTicker.price);
       if (!isNaN(livePrice) && livePrice > 0) {
@@ -238,6 +243,9 @@ export class MarketDataService {
       timeframe,
       history: parsedHistory,
       candles,
+      hasMore: candles.length > 0,
+      oldestTimestamp: candles.length > 0 ? candles[0].time : null,
+      newestTimestamp: candles.length > 0 ? candles[candles.length - 1].time : null,
       status: this.status,
       isSimulated: !this.activeProvider?.isLiveExternal,
     };

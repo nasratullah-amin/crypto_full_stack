@@ -1,8 +1,17 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { CandleBar, PricePoint } from '../types/index.ts';
 import { useMarketStore } from '../store/useMarketStore.ts';
 import { useThemeStore } from '../store/useThemeStore.ts';
-import { CandlestickChart, LineChart as LineIcon, Loader2 } from 'lucide-react';
+import {
+  CandlestickChart,
+  LineChart as LineIcon,
+  Loader2,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Radio,
+  ArrowRight,
+} from 'lucide-react';
 
 interface PriceChartProps {
   data: PricePoint[];
@@ -15,12 +24,15 @@ interface PriceChartProps {
 
 const TIMEFRAMES = [
   { label: '1m', value: '1m', desc: '1 Minute' },
+  { label: '3m', value: '3m', desc: '3 Minutes' },
   { label: '5m', value: '5m', desc: '5 Minutes' },
   { label: '15m', value: '15m', desc: '15 Minutes' },
   { label: '30m', value: '30m', desc: '30 Minutes' },
   { label: '1H', value: '1h', desc: '1 Hour' },
+  { label: '2H', value: '2h', desc: '2 Hours' },
   { label: '4H', value: '4h', desc: '4 Hours' },
   { label: '1D', value: '1d', desc: '1 Day' },
+  { label: '1W', value: '1w', desc: '1 Week' },
 ];
 
 export function PriceChart({
@@ -31,15 +43,30 @@ export function PriceChart({
   timeframe: propTimeframe,
   onTimeframeChange,
 }: PriceChartProps) {
-  const { selectedTimeframe, setTimeframe, candles, marketStatus, isSimulated, providerName, chartLoading } =
-    useMarketStore();
+  const {
+    selectedTimeframe,
+    setTimeframe,
+    candles,
+    marketStatus,
+    isSimulated,
+    providerName,
+    chartLoading,
+    loadOlderCandles,
+    loadingOlderCandles,
+    hasMoreCandles,
+  } = useMarketStore();
   const { isDark } = useThemeStore();
   const [chartType, setChartType] = useState<'candles' | 'line'>('candles');
   const [hoveredCandle, setHoveredCandle] = useState<CandleBar | null>(null);
 
+  // Viewport navigation state
+  const [visibleCount, setVisibleCount] = useState<number>(55);
+  const [offsetFromRight, setOffsetFromRight] = useState<number>(0);
+
   const activeTimeframe = (propTimeframe || selectedTimeframe || '15m').toLowerCase();
 
   const handleSelectTimeframe = (tf: string) => {
+    setOffsetFromRight(0);
     if (onTimeframeChange) {
       onTimeframeChange(tf);
     } else {
@@ -49,7 +76,7 @@ export function PriceChart({
 
   const isPositive = parseFloat(change24h || '0') >= 0;
 
-  // 1. Process and sanitize candles strictly
+  // 1. Process and sanitize all candles strictly
   const validatedCandles: CandleBar[] = useMemo(() => {
     let sourceCandles = candles;
 
@@ -104,8 +131,39 @@ export function PriceChart({
     return Array.from(candleMap.values()).sort((a, b) => a.time - b.time);
   }, [candles, data]);
 
-  // Display candle for OHLC bar: either hovered candle or latest live candle
-  const displayCandle = hoveredCandle || (validatedCandles.length > 0 ? validatedCandles[validatedCandles.length - 1] : null);
+  // Windowed visible slice of candles
+  const totalCandles = validatedCandles.length;
+  const windowedCandles: CandleBar[] = useMemo(() => {
+    if (totalCandles === 0) return [];
+    const endIndex = Math.max(0, totalCandles - offsetFromRight);
+    const startIndex = Math.max(0, endIndex - visibleCount);
+    return validatedCandles.slice(startIndex, endIndex);
+  }, [validatedCandles, totalCandles, offsetFromRight, visibleCount]);
+
+  // Trigger historical loading when scrolling close to the earliest loaded candle
+  useEffect(() => {
+    if (offsetFromRight + visibleCount >= totalCandles - 10 && hasMoreCandles && !loadingOlderCandles) {
+      loadOlderCandles();
+    }
+  }, [offsetFromRight, visibleCount, totalCandles, hasMoreCandles, loadingOlderCandles, loadOlderCandles]);
+
+  // Zoom handlers
+  const handleZoomIn = () => {
+    setVisibleCount((prev) => Math.max(20, Math.round(prev * 0.8)));
+  };
+
+  const handleZoomOut = () => {
+    setVisibleCount((prev) => Math.min(140, Math.round(prev * 1.25)));
+  };
+
+  const handleResetView = () => {
+    setOffsetFromRight(0);
+    setVisibleCount(55);
+  };
+
+  // Display candle for OHLC bar: either hovered candle or latest visible candle
+  const displayCandle =
+    hoveredCandle || (windowedCandles.length > 0 ? windowedCandles[windowedCandles.length - 1] : null);
 
   const candleChange = displayCandle
     ? (((displayCandle.close - displayCandle.open) / (displayCandle.open || 1)) * 100).toFixed(2)
@@ -120,14 +178,14 @@ export function PriceChart({
       {/* Header controls & stats */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight">{symbol}/USDT</h2>
             <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono font-semibold">
               Spot Market
             </span>
             {isSimulated ? (
               <span className="text-[10px] px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-mono font-medium border border-indigo-500/20">
-                Simulated Engine
+                Quantitative Market Engine
               </span>
             ) : (
               <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-medium border border-emerald-500/20">
@@ -175,8 +233,39 @@ export function PriceChart({
           </div>
         </div>
 
-        {/* Chart View Toggle & Timeframe Selector */}
+        {/* Chart View Toggle, Zoom Controls & Timeframe Selector */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* Zoom controls */}
+          <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+            <button
+              id="chart-zoom-in-btn"
+              type="button"
+              onClick={handleZoomIn}
+              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer"
+              title="Zoom In"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button
+              id="chart-zoom-out-btn"
+              type="button"
+              onClick={handleZoomOut}
+              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer"
+              title="Zoom Out"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button
+              id="chart-reset-view-btn"
+              type="button"
+              onClick={handleResetView}
+              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer"
+              title="Reset View"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
           {/* Line vs Candlestick toggle */}
           <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
             <button
@@ -209,8 +298,8 @@ export function PriceChart({
             </button>
           </div>
 
-          {/* Timeframe selector */}
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-mono">
+          {/* Multi-timeframe selector */}
+          <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-mono overflow-x-auto max-w-full">
             {TIMEFRAMES.map((tf) => {
               const isActive = activeTimeframe === tf.value;
               return (
@@ -220,7 +309,7 @@ export function PriceChart({
                   type="button"
                   onClick={() => handleSelectTimeframe(tf.value)}
                   aria-pressed={isActive}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-all duration-150 cursor-pointer ${
+                  className={`px-2 py-1 rounded-lg font-bold text-[11px] transition-all duration-150 cursor-pointer shrink-0 ${
                     isActive
                       ? 'bg-emerald-500 text-slate-950 shadow-sm'
                       : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -262,13 +351,21 @@ export function PriceChart({
           </div>
           <div className="flex items-center gap-1">
             <span className="text-slate-400 dark:text-slate-500">C:</span>
-            <span className={`font-semibold ${isCandleUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+            <span
+              className={`font-semibold ${
+                isCandleUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
               ${displayCandle.close >= 100 ? displayCandle.close.toFixed(2) : displayCandle.close.toFixed(4)}
             </span>
           </div>
           <div className="flex items-center gap-1">
             <span className="text-slate-400 dark:text-slate-500">Chg:</span>
-            <span className={`font-semibold ${isCandleUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+            <span
+              className={`font-semibold ${
+                isCandleUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
               {parseFloat(candleChange) >= 0 ? `+${candleChange}%` : `${candleChange}%`}
             </span>
           </div>
@@ -283,30 +380,64 @@ export function PriceChart({
         </div>
       )}
 
-      {/* Chart Canvas Area */}
-      <div className="flex-1 w-full min-h-[260px] relative overflow-hidden">
+      {/* Chart Canvas Area with Drag Panning & Floating Actions */}
+      <div className="flex-1 w-full min-h-[280px] relative overflow-hidden">
+        {/* Loading overlay for initial or timeframe fetch */}
         {chartLoading && (
-          <div className="absolute inset-0 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px] z-20 flex items-center justify-center">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-md text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <div className="absolute inset-0 bg-white/70 dark:bg-slate-900/70 backdrop-blur-[1px] z-20 flex items-center justify-center">
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-md text-xs font-semibold text-slate-700 dark:text-slate-200">
               <Loader2 className="w-4 h-4 animate-spin text-emerald-500" />
-              <span>Loading Binance {activeTimeframe.toUpperCase()} data...</span>
+              <span>
+                Loading {isSimulated ? 'Market Engine' : 'Live Stream'} {activeTimeframe.toUpperCase()} data...
+              </span>
             </div>
           </div>
         )}
 
-        {validatedCandles.length > 0 ? (
+        {/* Loading indicator when fetching older candles during scroll */}
+        {loadingOlderCandles && (
+          <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-[11px] font-mono shadow-md backdrop-blur-sm">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+            <span>Loading historical bars...</span>
+          </div>
+        )}
+
+        {/* Floating "GO TO LIVE" button if scrolled back in time */}
+        {offsetFromRight > 0 && (
+          <button
+            id="go-to-live-btn"
+            type="button"
+            onClick={handleResetView}
+            className="absolute bottom-4 right-20 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold font-mono shadow-lg transition-all transform hover:scale-105 cursor-pointer border border-emerald-300/40"
+          >
+            <Radio className="w-3.5 h-3.5 animate-pulse text-slate-950" />
+            <span>GO TO LIVE ({offsetFromRight} bars ago)</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {windowedCandles.length > 0 ? (
           <ExchangeChartCanvas
-            candles={validatedCandles}
+            candles={windowedCandles}
             chartType={chartType}
             timeframe={activeTimeframe}
             isDark={isDark}
-            livePrice={parseFloat(currentPrice) || validatedCandles[validatedCandles.length - 1].close}
+            livePrice={parseFloat(currentPrice) || windowedCandles[windowedCandles.length - 1].close}
             onHoverCandle={setHoveredCandle}
+            onPan={(deltaBars) => {
+              setOffsetFromRight((prev) => {
+                const maxOffset = Math.max(0, totalCandles - visibleCount);
+                return Math.max(0, Math.min(maxOffset, prev + deltaBars));
+              });
+            }}
+            onZoom={(factor) => {
+              setVisibleCount((prev) => Math.max(20, Math.min(140, Math.round(prev * factor))));
+            }}
           />
         ) : (
           <div className="h-full flex flex-col items-center justify-center text-xs text-slate-400 dark:text-slate-500 gap-2">
             <Loader2 className="w-5 h-5 animate-spin text-emerald-500" />
-            <span>Synchronizing Binance market candles...</span>
+            <span>Synchronizing market candles...</span>
           </div>
         )}
       </div>
@@ -315,7 +446,7 @@ export function PriceChart({
 }
 
 // ---------------------------------------------------------------------------
-// Precision SVG Exchange Chart Canvas with Crosshairs and Proportional Scales
+// Precision SVG Exchange Chart Canvas with Drag Panning, Zoom & High/Low Markers
 // ---------------------------------------------------------------------------
 
 interface ExchangeChartCanvasProps {
@@ -325,6 +456,8 @@ interface ExchangeChartCanvasProps {
   isDark: boolean;
   livePrice: number;
   onHoverCandle: (candle: CandleBar | null) => void;
+  onPan: (deltaBars: number) => void;
+  onZoom: (factor: number) => void;
 }
 
 function ExchangeChartCanvas({
@@ -334,10 +467,17 @@ function ExchangeChartCanvas({
   isDark,
   livePrice,
   onHoverCandle,
+  onPan,
+  onZoom,
 }: ExchangeChartCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 600, height: 300 });
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
+
+  // Drag panning state
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragAccumulatorRef = useRef(0);
 
   // ResizeObserver for exact pixel container dimensions
   useEffect(() => {
@@ -359,38 +499,61 @@ function ExchangeChartCanvas({
   const { width, height } = dimensions;
 
   // Chart Layout Margins
-  const rightAxisWidth = 75;
+  const rightAxisWidth = 80;
   const bottomAxisHeight = 24;
   const plotWidth = Math.max(50, width - rightAxisWidth);
   const plotHeight = Math.max(50, height - bottomAxisHeight);
 
-  // Price Scale Calculation (with 7% top/bottom headroom)
-  const { yMin, yMax, yRange } = useMemo(() => {
-    if (candles.length === 0) return { yMin: 0, yMax: 100, yRange: 100 };
-    const lows = candles.map((c) => c.low);
-    const highs = candles.map((c) => c.high);
-    const min = Math.min(...lows);
-    const max = Math.max(...highs);
+  // Price Scale Calculation for visible window (with 7% top/bottom headroom)
+  const { yMin, yMax, yRange, highestCandle, lowestCandle } = useMemo(() => {
+    if (candles.length === 0) {
+      return { yMin: 0, yMax: 100, yRange: 100, highestCandle: null, lowestCandle: null };
+    }
+    let min = candles[0].low;
+    let max = candles[0].high;
+    let highC = candles[0];
+    let lowC = candles[0];
+
+    for (const c of candles) {
+      if (c.high > max) {
+        max = c.high;
+        highC = c;
+      }
+      if (c.low < min) {
+        min = c.low;
+        lowC = c;
+      }
+    }
+
     const diff = max - min;
-    const pad = diff > 0 ? diff * 0.07 : min * 0.02 || 1;
+    const pad = diff > 0 ? diff * 0.08 : min * 0.02 || 1;
     const calculatedMin = Math.max(0, min - pad);
     const calculatedMax = max + pad;
+
     return {
       yMin: calculatedMin,
       yMax: calculatedMax,
       yRange: calculatedMax - calculatedMin || 1,
+      highestCandle: highC,
+      lowestCandle: lowC,
     };
   }, [candles]);
 
-  const scaleY = (val: number) => {
-    const norm = (val - yMin) / yRange;
-    return plotHeight - norm * plotHeight;
-  };
+  const scaleY = useCallback(
+    (val: number) => {
+      const norm = (val - yMin) / yRange;
+      return plotHeight - norm * plotHeight;
+    },
+    [yMin, yRange, plotHeight]
+  );
 
-  const invertScaleY = (y: number) => {
-    const norm = (plotHeight - y) / plotHeight;
-    return yMin + norm * yRange;
-  };
+  const invertScaleY = useCallback(
+    (y: number) => {
+      const norm = (plotHeight - y) / plotHeight;
+      return yMin + norm * yRange;
+    },
+    [yMin, yRange, plotHeight]
+  );
 
   // Max Volume for bottom volume histogram
   const maxVolume = useMemo(() => {
@@ -404,12 +567,47 @@ function ExchangeChartCanvas({
   const candleGap = Math.max(1, Math.min(3, slotWidth * 0.25));
   const candleBodyWidth = Math.max(1.5, Math.min(22, slotWidth - candleGap));
 
-  // Handle Mouse Hover / Crosshair
+  // Mouse wheel listener for zooming and horizontal scrolling
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      // Zoom in or out
+      const factor = e.deltaY > 0 ? 1.12 : 0.88;
+      onZoom(factor);
+    } else {
+      // Horizontal pan
+      const deltaBars = Math.round(e.deltaX / Math.max(5, slotWidth));
+      if (deltaBars !== 0) {
+        onPan(-deltaBars);
+      }
+    }
+  };
+
+  // Mouse drag handlers for smooth horizontal panning
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return; // Only primary button
+    isDraggingRef.current = true;
+    dragStartXRef.current = e.clientX;
+    dragAccumulatorRef.current = 0;
+  };
+
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
+
+    if (isDraggingRef.current) {
+      const deltaX = e.clientX - dragStartXRef.current;
+      dragStartXRef.current = e.clientX;
+      dragAccumulatorRef.current += deltaX;
+
+      const barsToMove = Math.trunc(dragAccumulatorRef.current / slotWidth);
+      if (barsToMove !== 0) {
+        onPan(barsToMove);
+        dragAccumulatorRef.current -= barsToMove * slotWidth;
+      }
+    }
 
     if (mouseX >= 0 && mouseX <= plotWidth && mouseY >= 0 && mouseY <= plotHeight) {
       setCursorPos({ x: mouseX, y: mouseY });
@@ -421,9 +619,33 @@ function ExchangeChartCanvas({
     }
   };
 
+  const handleMouseUp = () => {
+    isDraggingRef.current = false;
+  };
+
   const handleMouseLeave = () => {
+    isDraggingRef.current = false;
     setCursorPos(null);
     onHoverCandle(null);
+  };
+
+  // Touch handlers for mobile pan
+  const touchStartRef = useRef<number>(0);
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 1) {
+      touchStartRef.current = e.touches[0].clientX;
+    }
+  };
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 1) {
+      const currentX = e.touches[0].clientX;
+      const deltaX = currentX - touchStartRef.current;
+      if (Math.abs(deltaX) > slotWidth) {
+        const bars = Math.trunc(deltaX / slotWidth);
+        onPan(bars);
+        touchStartRef.current = currentX;
+      }
+    }
   };
 
   // 5 Horizontal Grid Lines & Price Labels
@@ -434,7 +656,7 @@ function ExchangeChartCanvas({
       const y = scaleY(price);
       return { price, y };
     });
-  }, [yMin, yRange, plotHeight]);
+  }, [yMin, yRange, scaleY]);
 
   // Format price helper
   const formatPrice = (p: number) => {
@@ -450,7 +672,7 @@ function ExchangeChartCanvas({
   // Format Time Ticks along X-Axis
   const timeTicks = useMemo(() => {
     if (candleCount === 0) return [];
-    const desiredTickCount = Math.max(3, Math.min(7, Math.floor(plotWidth / 90)));
+    const desiredTickCount = Math.max(3, Math.min(7, Math.floor(plotWidth / 95)));
     const step = Math.max(1, Math.floor(candleCount / desiredTickCount));
 
     const ticks: { x: number; label: string }[] = [];
@@ -460,10 +682,13 @@ function ExchangeChartCanvas({
       const d = new Date(c.timestamp);
 
       let label = '';
-      if (timeframe === '1h' || timeframe === '4h' || timeframe === '24h') {
+      if (['1m', '3m', '5m', '15m', '30m', '1h'].includes(timeframe)) {
         label = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      } else if (timeframe === '7d' || timeframe === '30d') {
-        label = `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      } else if (['2h', '4h', '6h', '12h', '1d'].includes(timeframe)) {
+        label = `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        })}`;
       } else {
         label = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
       }
@@ -489,20 +714,31 @@ function ExchangeChartCanvas({
     const aPath = `${lPath} L ${lastX},${plotHeight} L ${firstX},${plotHeight} Z`;
 
     return { linePath: lPath, areaPath: aPath };
-  }, [chartType, candles, candleCount, slotWidth, plotHeight, yMin, yRange]);
+  }, [chartType, candles, candleCount, slotWidth, plotHeight, scaleY]);
 
   const livePriceY = scaleY(livePrice);
-  const hoveredCandleIndex = cursorPos ? Math.max(0, Math.min(candleCount - 1, Math.floor(cursorPos.x / slotWidth))) : null;
+  const hoveredCandleIndex = cursorPos
+    ? Math.max(0, Math.min(candleCount - 1, Math.floor(cursorPos.x / slotWidth)))
+    : null;
   const hoveredCandleX = hoveredCandleIndex !== null ? hoveredCandleIndex * slotWidth + slotWidth / 2 : null;
   const cursorPrice = cursorPos ? invertScaleY(cursorPos.y) : null;
+
+  // High/Low marker positions
+  const highIndex = highestCandle ? candles.indexOf(highestCandle) : -1;
+  const lowIndex = lowestCandle ? candles.indexOf(lowestCandle) : -1;
 
   return (
     <div
       ref={containerRef}
       id="exchange-chart-svg-container"
-      className="w-full h-full relative cursor-crosshair select-none"
+      className="w-full h-full relative cursor-crosshair select-none touch-none"
+      onWheel={handleWheel}
+      onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseLeave}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
     >
       <svg width={width} height={height} className="overflow-visible block">
         <defs>
@@ -626,6 +862,55 @@ function ExchangeChartCanvas({
                 strokeWidth={2}
               />
             )}
+          </g>
+        )}
+
+        {/* Highest and Lowest Price Indicators on Visible Window */}
+        {highIndex !== -1 && highestCandle && (
+          <g key="high-marker">
+            <line
+              x1={highIndex * slotWidth + slotWidth / 2}
+              y1={scaleY(highestCandle.high)}
+              x2={highIndex * slotWidth + slotWidth / 2 + (highIndex < candleCount / 2 ? 16 : -16)}
+              y2={scaleY(highestCandle.high) - 8}
+              stroke={isDark ? '#94a3b8' : '#64748b'}
+              strokeWidth={1}
+            />
+            <text
+              x={highIndex * slotWidth + slotWidth / 2 + (highIndex < candleCount / 2 ? 18 : -18)}
+              y={scaleY(highestCandle.high) - 8}
+              textAnchor={highIndex < candleCount / 2 ? 'start' : 'end'}
+              fontSize={9}
+              fontFamily="monospace"
+              fontWeight="bold"
+              fill={isDark ? '#cbd5e1' : '#475569'}
+            >
+              H: {highestCandle.high >= 100 ? highestCandle.high.toFixed(2) : highestCandle.high.toFixed(4)}
+            </text>
+          </g>
+        )}
+
+        {lowIndex !== -1 && lowestCandle && (
+          <g key="low-marker">
+            <line
+              x1={lowIndex * slotWidth + slotWidth / 2}
+              y1={scaleY(lowestCandle.low)}
+              x2={lowIndex * slotWidth + slotWidth / 2 + (lowIndex < candleCount / 2 ? 16 : -16)}
+              y2={scaleY(lowestCandle.low) + 10}
+              stroke={isDark ? '#94a3b8' : '#64748b'}
+              strokeWidth={1}
+            />
+            <text
+              x={lowIndex * slotWidth + slotWidth / 2 + (lowIndex < candleCount / 2 ? 18 : -18)}
+              y={scaleY(lowestCandle.low) + 14}
+              textAnchor={lowIndex < candleCount / 2 ? 'start' : 'end'}
+              fontSize={9}
+              fontFamily="monospace"
+              fontWeight="bold"
+              fill={isDark ? '#cbd5e1' : '#475569'}
+            >
+              L: {lowestCandle.low >= 100 ? lowestCandle.low.toFixed(2) : lowestCandle.low.toFixed(4)}
+            </text>
           </g>
         )}
 
