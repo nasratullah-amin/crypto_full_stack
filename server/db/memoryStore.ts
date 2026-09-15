@@ -70,6 +70,27 @@ export interface DBTrade {
   quoteAsset?: DBAsset | { symbol: string; name: string };
 }
 
+export interface DBOrder {
+  id: string;
+  userId: string;
+  baseAssetId: string;
+  quoteAssetId: string;
+  side: 'BUY' | 'SELL';
+  orderType: 'MARKET' | 'LIMIT';
+  limitPrice?: string | null;
+  quantity: string;
+  filledQuantity: string;
+  remainingQuantity: string;
+  status: 'NEW' | 'OPEN' | 'PARTIALLY_FILLED' | 'FILLED' | 'CANCELLED' | 'REJECTED';
+  totalValue?: string;
+  fee?: string;
+  averageExecutionPrice?: string;
+  createdAt: Date;
+  updatedAt: Date;
+  baseAsset?: DBAsset | { symbol: string; name: string };
+  quoteAsset?: DBAsset | { symbol: string; name: string };
+}
+
 export interface DBLedgerEntry {
   id: string;
   userId: string;
@@ -109,6 +130,7 @@ class MemoryDatabase {
   public ledgerEntries: Map<string, DBLedgerEntry> = new Map();
   public notifications: Map<string, DBNotification> = new Map();
   public priceHistories: Map<string, DBPriceHistory> = new Map();
+  public orders: Map<string, DBOrder> = new Map();
 
   // Helper clear
   clear() {
@@ -118,6 +140,7 @@ class MemoryDatabase {
     this.balances.clear();
     this.transactions.clear();
     this.trades.clear();
+    this.orders.clear();
     this.ledgerEntries.clear();
     this.notifications.clear();
     this.priceHistories.clear();

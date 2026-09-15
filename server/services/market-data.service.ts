@@ -7,6 +7,7 @@ import {
   NormalizedTicker,
   NormalizedKline,
   NormalizedDepth,
+  MarketTradeTapeItem,
 } from './market/provider.interface.ts';
 import { SimulatedMarketProvider } from './market/simulated.provider.ts';
 import { ExternalMarketProvider } from './market/external.provider.ts';
@@ -53,6 +54,18 @@ export class MarketDataService {
     this.activeProvider.onTicker((ticker) => {
       this.handleLiveTicker(ticker, true);
     });
+
+    if (this.activeProvider.onOrderBook) {
+      this.activeProvider.onOrderBook((depth) => {
+        this.broadcastOrderBook(depth);
+      });
+    }
+
+    if (this.activeProvider.onTrade) {
+      this.activeProvider.onTrade((trade) => {
+        this.broadcastTrade(trade);
+      });
+    }
 
     this.activeProvider.onStatus((newStatus) => {
       this.status = newStatus;
@@ -358,6 +371,42 @@ export class MarketDataService {
     // Send initial status and snapshot
     const snapshot = Array.from(this.tickers.values());
     res.write(`event: snapshot\ndata: ${JSON.stringify({ status: this.status, tickers: snapshot, isSimulated: !this.activeProvider?.isLiveExternal })}\n\n`);
+  }
+
+  public static getActiveProvider(): MarketDataProvider | null {
+    return this.activeProvider;
+  }
+
+  public static async getRecentTrades(symbol: string, limit: number = 30): Promise<MarketTradeTapeItem[]> {
+    const sym = symbol.toUpperCase();
+    if (this.activeProvider && this.activeProvider.fetchRecentTrades) {
+      return await this.activeProvider.fetchRecentTrades(sym, limit);
+    }
+    return [];
+  }
+
+  private static broadcastOrderBook(depth: NormalizedDepth) {
+    if (this.sseClients.size === 0) return;
+    const payload = JSON.stringify(depth);
+    for (const client of this.sseClients) {
+      try {
+        client.write(`event: orderbook\ndata: ${payload}\n\n`);
+      } catch {
+        this.sseClients.delete(client);
+      }
+    }
+  }
+
+  private static broadcastTrade(trade: MarketTradeTapeItem) {
+    if (this.sseClients.size === 0) return;
+    const payload = JSON.stringify(trade);
+    for (const client of this.sseClients) {
+      try {
+        client.write(`event: trade\ndata: ${payload}\n\n`);
+      } catch {
+        this.sseClients.delete(client);
+      }
+    }
   }
 
   private static broadcastTicker(ticker: NormalizedTicker) {

@@ -52,6 +52,10 @@ export class MarketService {
     return await MarketDataService.getOrderBook(symbol);
   }
 
+  static async getRecentTrades(symbol: string, limit: number = 30) {
+    return await MarketDataService.getRecentTrades(symbol, limit);
+  }
+
   static getMarketStatus() {
     return MarketDataService.getMarketStatus();
   }

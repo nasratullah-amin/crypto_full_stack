@@ -71,4 +71,25 @@ router.get('/history', validateQuery(TradeHistoryQuerySchema), async (req: Authe
   }
 });
 
+// GET /api/trade/orders/open
+router.get('/orders/open', async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const symbol = req.query.symbol as string | undefined;
+    const orders = await TradeService.getOpenOrders(req.user!.id, symbol);
+    return ApiResponse.success(res, { orders });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/trade/orders/:id/cancel
+router.post('/orders/:id/cancel', async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const result = await TradeService.cancelOrder(req.user!.id, req.params.id);
+    return ApiResponse.success(res, result);
+  } catch (err) {
+    next(err);
+  }
+});
+
 export const tradeRoutes = router;

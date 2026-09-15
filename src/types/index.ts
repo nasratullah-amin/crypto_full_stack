@@ -130,3 +130,49 @@ export interface CandleBar {
   close: number;
   volume: number;
 }
+
+export interface NormalizedDepth {
+  symbol: string;
+  currentPrice: number;
+  bestBid: number;
+  bestAsk: number;
+  spread: number;
+  spreadPercent: number;
+  midPrice: number;
+  orderImbalance: number;
+  regime?: string;
+  asks: [number, number, number][]; // [price, amount, cumulativeAmount]
+  bids: [number, number, number][];
+}
+
+export interface MarketTradeTapeItem {
+  id: string;
+  symbol: string;
+  price: number;
+  amount: number;
+  side: 'BUY' | 'SELL';
+  timestamp: number;
+  liquidityRole?: 'MAKER' | 'TAKER';
+}
+
+export interface OrderRecord {
+  id: string;
+  userId: string;
+  baseAssetId: string;
+  quoteAssetId: string;
+  side: 'BUY' | 'SELL';
+  orderType: 'MARKET' | 'LIMIT';
+  limitPrice?: string;
+  quantity: string;
+  filledQuantity: string;
+  remainingQuantity: string;
+  status: 'OPEN' | 'PARTIALLY_FILLED' | 'FILLED' | 'CANCELLED';
+  totalValue?: string;
+  fee?: string;
+  averageExecutionPrice?: string;
+  createdAt: string;
+  updatedAt?: string;
+  baseAsset?: { symbol: string; name: string };
+  quoteAsset?: { symbol: string; name: string };
+}
+

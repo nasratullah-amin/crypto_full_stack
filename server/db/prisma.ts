@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import { dbStore, DBUser, DBAsset, DBWallet, DBBalance, DBTransaction, DBTrade, DBLedgerEntry, DBNotification, DBPriceHistory } from './memoryStore.ts';
+import { dbStore, DBUser, DBAsset, DBWallet, DBBalance, DBTransaction, DBTrade, DBOrder, DBLedgerEntry, DBNotification, DBPriceHistory } from './memoryStore.ts';
 import { logger } from '../logger.ts';
 
 export class MockPrismaClient {
@@ -354,6 +354,113 @@ export class MockPrismaClient {
     count: async (args: any = {}) => {
       let list = Array.from(dbStore.trades.values());
       if (args.where?.userId) list = list.filter((t) => t.userId === args.where.userId);
+      return list.length;
+    },
+  };
+
+  order = {
+    findUnique: async ({ where }: { where: { id: string } }) => {
+      const ord = dbStore.orders.get(where.id);
+      if (!ord) return null;
+      return {
+        ...ord,
+        baseAsset: dbStore.assets.get(ord.baseAssetId) || { symbol: 'BTC', name: 'Bitcoin' },
+        quoteAsset: dbStore.assets.get(ord.quoteAssetId) || { symbol: 'USDT', name: 'Tether' },
+      };
+    },
+    findFirst: async ({ where }: { where?: any } = {}) => {
+      for (const ord of dbStore.orders.values()) {
+        if (!where) return ord;
+        let match = true;
+        if (where.id && ord.id !== where.id) match = false;
+        if (where.userId && ord.userId !== where.userId) match = false;
+        if (where.status && ord.status !== where.status) match = false;
+        if (match) {
+          return {
+            ...ord,
+            baseAsset: dbStore.assets.get(ord.baseAssetId) || { symbol: 'BTC', name: 'Bitcoin' },
+            quoteAsset: dbStore.assets.get(ord.quoteAssetId) || { symbol: 'USDT', name: 'Tether' },
+          };
+        }
+      }
+      return null;
+    },
+    findMany: async (args: any = {}) => {
+      let list = Array.from(dbStore.orders.values());
+      if (args.where?.userId) list = list.filter((o) => o.userId === args.where.userId);
+      if (args.where?.baseAssetId) list = list.filter((o) => o.baseAssetId === args.where.baseAssetId);
+      if (args.where?.status) {
+        if (typeof args.where.status === 'string') {
+          list = list.filter((o) => o.status === args.where.status);
+        } else if (args.where.status.in && Array.isArray(args.where.status.in)) {
+          list = list.filter((o) => args.where.status.in.includes(o.status));
+        }
+      }
+      list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      if (args.include?.baseAsset || args.include?.quoteAsset) {
+        list = list.map((o) => ({
+          ...o,
+          baseAsset: dbStore.assets.get(o.baseAssetId) || { symbol: 'BTC', name: 'Bitcoin' },
+          quoteAsset: dbStore.assets.get(o.quoteAssetId) || { symbol: 'USDT', name: 'Tether' },
+        }));
+      }
+      const skip = args.skip || 0;
+      const take = args.take || list.length;
+      return list.slice(skip, skip + take);
+    },
+    create: async ({ data }: { data: any }) => {
+      const id = data.id || uuidv4();
+      const now = new Date();
+      const order: DBOrder = {
+        id,
+        userId: data.userId,
+        baseAssetId: data.baseAssetId,
+        quoteAssetId: data.quoteAssetId,
+        side: data.side,
+        orderType: data.orderType || 'LIMIT',
+        limitPrice: data.limitPrice || null,
+        quantity: data.quantity,
+        filledQuantity: data.filledQuantity || '0.00000000',
+        remainingQuantity: data.remainingQuantity || data.quantity,
+        status: data.status || 'OPEN',
+        totalValue: data.totalValue,
+        fee: data.fee,
+        averageExecutionPrice: data.averageExecutionPrice,
+        createdAt: now,
+        updatedAt: now,
+      };
+      dbStore.orders.set(id, order);
+      return {
+        ...order,
+        baseAsset: dbStore.assets.get(order.baseAssetId) || { symbol: 'BTC', name: 'Bitcoin' },
+        quoteAsset: dbStore.assets.get(order.quoteAssetId) || { symbol: 'USDT', name: 'Tether' },
+      };
+    },
+    update: async ({ where, data }: { where: { id: string }; data: any }) => {
+      const existing = dbStore.orders.get(where.id);
+      if (!existing) throw new Error(`Order not found: ${where.id}`);
+      const updated: DBOrder = {
+        ...existing,
+        ...data,
+        updatedAt: new Date(),
+      };
+      dbStore.orders.set(where.id, updated);
+      return {
+        ...updated,
+        baseAsset: dbStore.assets.get(updated.baseAssetId) || { symbol: 'BTC', name: 'Bitcoin' },
+        quoteAsset: dbStore.assets.get(updated.quoteAssetId) || { symbol: 'USDT', name: 'Tether' },
+      };
+    },
+    count: async (args: any = {}) => {
+      let list = Array.from(dbStore.orders.values());
+      if (args.where?.userId) list = list.filter((o) => o.userId === args.where.userId);
+      if (args.where?.status) {
+        if (typeof args.where.status === 'string') {
+          list = list.filter((o) => o.status === args.where.status);
+        } else if (args.where.status.in && Array.isArray(args.where.status.in)) {
+          list = list.filter((o) => args.where.status.in.includes(o.status));
+        }
+      }
       return list.length;
     },
   };

@@ -61,4 +61,16 @@ router.get('/:symbol/orderbook', async (req: Request, res: Response, next: NextF
   }
 });
 
+// GET /api/markets/:symbol/trades (Recent market trades tape)
+router.get('/:symbol/trades', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { symbol } = req.params;
+    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 30;
+    const trades = await MarketService.getRecentTrades(symbol, limit);
+    return ApiResponse.success(res, { trades });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export const marketRoutes = router;

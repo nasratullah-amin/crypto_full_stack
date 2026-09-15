@@ -1,13 +1,6 @@
 import { create } from 'zustand';
-import { Asset, PricePoint, CandleBar } from '../types/index.ts';
+import { Asset, PricePoint, CandleBar, NormalizedDepth, MarketTradeTapeItem } from '../types/index.ts';
 import { api } from '../api/client.ts';
-
-interface OrderBookDepth {
-  symbol: string;
-  currentPrice: number;
-  asks: [number, number, number][];
-  bids: [number, number, number][];
-}
 
 interface MarketState {
   assets: Asset[];
@@ -18,7 +11,8 @@ interface MarketState {
   candles: CandleBar[];
   hasMoreCandles: boolean;
   loadingOlderCandles: boolean;
-  orderBook: OrderBookDepth | null;
+  orderBook: NormalizedDepth | null;
+  recentTrades: MarketTradeTapeItem[];
   marketStatus: 'LIVE' | 'CONNECTING' | 'STALE' | 'OFFLINE';
   isSimulated: boolean;
   providerName: string;
@@ -31,6 +25,7 @@ interface MarketState {
   fetchAssetHistory: (symbol: string, timeframe?: string) => Promise<void>;
   loadOlderCandles: () => Promise<void>;
   fetchOrderBook: (symbol: string) => Promise<void>;
+  fetchRecentTrades: (symbol: string) => Promise<void>;
   initRealtimeStream: () => void;
   closeRealtimeStream: () => void;
 }
@@ -47,6 +42,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   hasMoreCandles: true,
   loadingOlderCandles: false,
   orderBook: null,
+  recentTrades: [],
   marketStatus: 'CONNECTING',
   isSimulated: true,
   providerName: 'Quantitative Market Simulator',
@@ -76,6 +72,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     });
     get().fetchAssetHistory(clean, get().selectedTimeframe);
     get().fetchOrderBook(clean);
+    get().fetchRecentTrades(clean);
   },
 
   setTimeframe: (timeframe: string) => {
@@ -258,6 +255,16 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     }
   },
 
+  fetchRecentTrades: async (symbol: string) => {
+    try {
+      const clean = symbol.toUpperCase().replace('/USDT', '').replace('USDT', '').trim();
+      const res = await api.get(`/markets/${clean}/trades?limit=30`);
+      set({ recentTrades: res.data?.data?.trades || [] });
+    } catch (err) {
+      console.error('Failed to fetch recent trades', err);
+    }
+  },
+
   initRealtimeStream: () => {
     if (get().eventSource) return;
 
@@ -394,6 +401,27 @@ export const useMarketStore = create<MarketState>((set, get) => ({
           if (data.status) set({ marketStatus: data.status });
           if (data.isSimulated !== undefined) set({ isSimulated: data.isSimulated });
           if (data.provider) set({ providerName: data.provider });
+        } catch {}
+      });
+
+      es.addEventListener('orderbook', (e: MessageEvent) => {
+        try {
+          const depth = JSON.parse(e.data);
+          const currentSelected = get().selectedSymbol.toUpperCase().replace('/USDT', '').replace('USDT', '').trim();
+          if (depth.symbol === currentSelected) {
+            set({ orderBook: depth });
+          }
+        } catch {}
+      });
+
+      es.addEventListener('trade', (e: MessageEvent) => {
+        try {
+          const trade = JSON.parse(e.data);
+          const currentSelected = get().selectedSymbol.toUpperCase().replace('/USDT', '').replace('USDT', '').trim();
+          if (trade.symbol === currentSelected) {
+            const currentTrades = [trade, ...get().recentTrades.slice(0, 49)];
+            set({ recentTrades: currentTrades });
+          }
         } catch {}
       });
 

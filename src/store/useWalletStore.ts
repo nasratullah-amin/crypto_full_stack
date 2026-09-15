@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import { WalletOverview, TradeRecord, TransactionRecord, LedgerRecord, PortfolioMetrics } from '../types/index.ts';
+import { WalletOverview, TradeRecord, TransactionRecord, LedgerRecord, PortfolioMetrics, OrderRecord } from '../types/index.ts';
 import { api } from '../api/client.ts';
 
 interface WalletState {
   wallet: WalletOverview | null;
   trades: TradeRecord[];
+  openOrders: OrderRecord[];
   transactions: TransactionRecord[];
   ledger: LedgerRecord[];
   portfolio: PortfolioMetrics | null;
@@ -16,6 +17,8 @@ interface WalletState {
   setWithdrawModalOpen: (open: boolean, symbol?: string) => void;
   fetchWallet: () => Promise<void>;
   fetchTrades: () => Promise<void>;
+  fetchOpenOrders: (symbol?: string) => Promise<void>;
+  cancelOrder: (orderId: string) => Promise<void>;
   fetchTransactions: (type?: string) => Promise<void>;
   fetchLedger: () => Promise<void>;
   fetchPortfolio: () => Promise<void>;
@@ -33,6 +36,7 @@ interface WalletState {
 export const useWalletStore = create<WalletState>((set, get) => ({
   wallet: null,
   trades: [],
+  openOrders: [],
   transactions: [],
   ledger: [],
   portfolio: null,
@@ -64,6 +68,23 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     } catch (err) {
       console.error(err);
     }
+  },
+
+  fetchOpenOrders: async (symbol?: string) => {
+    try {
+      const url = symbol ? `/trade/orders/open?symbol=${symbol}` : '/trade/orders/open';
+      const res = await api.get(url);
+      set({ openOrders: res.data?.data?.orders || [] });
+    } catch (err) {
+      console.error('Failed to fetch open orders', err);
+    }
+  },
+
+  cancelOrder: async (orderId: string) => {
+    await api.post(`/trade/orders/${orderId}/cancel`);
+    await get().fetchOpenOrders();
+    await get().fetchWallet();
+    await get().fetchLedger();
   },
 
   fetchTransactions: async (type?: string) => {
@@ -118,6 +139,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     const res = await api.post('/trade/execute', { symbol, side, quantity, orderType, limitPrice });
     await get().fetchWallet();
     await get().fetchTrades();
+    await get().fetchOpenOrders();
     await get().fetchTransactions();
     await get().fetchLedger();
     await get().fetchPortfolio();
