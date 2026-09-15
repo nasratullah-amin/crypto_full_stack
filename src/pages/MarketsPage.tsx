@@ -95,7 +95,7 @@ export function MarketsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full max-w-full min-w-0 space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -109,7 +109,7 @@ export function MarketsPage() {
       </div>
 
       {/* Market Performance Visualizer Chart */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm">
+      <div className="w-full max-w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
           <div>
             <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -119,7 +119,7 @@ export function MarketsPage() {
           </div>
         </div>
 
-        <div className="h-44 w-full">
+        <div className="h-44 w-full max-w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
               <XAxis dataKey="symbol" tick={{ fill: '#94a3b8', fontSize: 11 }} />

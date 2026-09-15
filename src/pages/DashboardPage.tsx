@@ -142,7 +142,7 @@ export function DashboardPage() {
       {/* Main Grid: Markets Overview & Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Live Markets Snapshot */}
-        <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+        <div className="lg:col-span-2 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -158,14 +158,14 @@ export function DashboardPage() {
             </Link>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto min-w-0">
+            <table className="w-full text-left text-xs min-w-0">
               <thead>
                 <tr className="text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800/80">
                   <th className="pb-3 font-semibold">Asset</th>
                   <th className="pb-3 font-semibold text-right">Market Price</th>
                   <th className="pb-3 font-semibold text-right">24h Change</th>
-                  <th className="pb-3 font-semibold text-right">24h Volume</th>
+                  <th className="hidden sm:table-cell pb-3 font-semibold text-right">24h Volume</th>
                   <th className="pb-3 font-semibold text-right">Action</th>
                 </tr>
               </thead>
@@ -202,7 +202,7 @@ export function DashboardPage() {
                           {asset.change24h}%
                         </span>
                       </td>
-                      <td className="py-3 text-right font-mono text-slate-500 dark:text-slate-400">
+                      <td className="hidden sm:table-cell py-3 text-right font-mono text-slate-500 dark:text-slate-400">
                         ${parseFloat(asset.simulatedVolume || '0').toLocaleString()}
                       </td>
                       <td className="py-3 text-right">
@@ -222,9 +222,9 @@ export function DashboardPage() {
         </div>
 
         {/* Right 1 Col: Quick Actions & Recent Activity Feed */}
-        <div className="space-y-6">
+        <div className="space-y-6 min-w-0">
           {/* Quick Action Navigation Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">
               Exchange Quick Launch
             </h3>
@@ -301,7 +301,7 @@ export function DashboardPage() {
       {/* Bottom Section: Recent Trades & Transactions Tabs/Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Recent Trades */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+        <div className="min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
             <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <History className="w-4 h-4 text-emerald-500" /> Recent Trade Executions
@@ -348,7 +348,7 @@ export function DashboardPage() {
         </div>
 
         {/* Recent Transactions */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+        <div className="min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
             <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <ArrowLeftRight className="w-4 h-4 text-emerald-500" /> Recent Balance Transactions

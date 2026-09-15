@@ -42,7 +42,7 @@ export function WalletPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full max-w-full min-w-0 space-y-6">
       {/* Wallet Overview Hero Card */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-8 relative overflow-hidden shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6 relative z-10">

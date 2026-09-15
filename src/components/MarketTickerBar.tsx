@@ -15,7 +15,7 @@ export function MarketTickerBar() {
   };
 
   return (
-    <div className="bg-slate-950 border-b border-slate-800/80 px-4 py-2 overflow-x-auto no-scrollbar">
+    <div className="w-full max-w-full min-w-0 bg-slate-950 border-b border-slate-800/80 px-3 sm:px-4 py-2 overflow-x-auto no-scrollbar">
       <div className="max-w-7xl mx-auto flex items-center gap-3 min-w-max">
         <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 mr-1 flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>

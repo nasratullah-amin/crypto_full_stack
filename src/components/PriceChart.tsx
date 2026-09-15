@@ -205,7 +205,7 @@ export function PriceChart({
   return (
     <div
       id="tradingview-terminal-chart"
-      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 md:p-5 flex flex-col h-full shadow-sm transition-colors relative"
+      className="w-full max-w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-3 sm:p-4 md:p-5 flex flex-col h-full shadow-sm transition-colors relative"
     >
       {/* Header controls & stats */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -413,7 +413,7 @@ export function PriceChart({
       )}
 
       {/* Chart Canvas Area with Drag Panning & Floating Actions */}
-      <div className="flex-1 w-full min-h-[260px] sm:min-h-[340px] md:min-h-[400px] lg:min-h-[460px] h-[280px] sm:h-[360px] md:h-[420px] lg:h-[480px] relative overflow-hidden">
+      <div className="flex-1 w-full max-w-full min-w-0 min-h-[260px] sm:min-h-[340px] md:min-h-[400px] lg:min-h-[460px] h-[280px] sm:h-[360px] md:h-[420px] lg:h-[480px] relative overflow-hidden">
         {/* Loading overlay for initial or timeframe fetch */}
         {chartLoading && (
           <div className="absolute inset-0 bg-white/70 dark:bg-slate-900/70 backdrop-blur-[1px] z-20 flex items-center justify-center">
@@ -503,7 +503,10 @@ function ExchangeChartCanvas({
   onZoom,
 }: ExchangeChartCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 600, height: 300 });
+  const [dimensions, setDimensions] = useState(() => ({
+    width: typeof window !== 'undefined' ? Math.min(window.innerWidth - 32, 600) : 320,
+    height: 300,
+  }));
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
 
   // Drag panning state
@@ -803,7 +806,7 @@ function ExchangeChartCanvas({
     <div
       ref={containerRef}
       id="exchange-chart-svg-container"
-      className="w-full h-full relative cursor-crosshair select-none touch-none"
+      className="w-full h-full max-w-full min-w-0 overflow-hidden relative cursor-crosshair select-none touch-none"
       onWheel={handleWheel}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
@@ -814,7 +817,7 @@ function ExchangeChartCanvas({
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
     >
-      <svg width={width} height={height} className="overflow-hidden block w-full h-full">
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="overflow-hidden block w-full h-full max-w-full">
         <defs>
           {/* Gradient for Line Mode */}
           <linearGradient id="chart-area-grad" x1="0" y1="0" x2="0" y2="1">
